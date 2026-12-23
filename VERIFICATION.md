@@ -1,3 +1,43 @@
+# NDO 0.2.0 — rapporto di verifica
+
+## Risultati
+
+| Prova | Esito |
+| --- | --- |
+| Test JUnit | 51 su 51 |
+| GameTest in sviluppo | 24 su 24 |
+| GameTest dopo il riavvio dello stesso mondo | 24 su 24, dati ripristinati |
+| GameTest con il JAR distribuibile su server Fabric di produzione | 24 su 24 |
+| Client di produzione con il JAR distribuibile | avviato, schermata religione e Riti aperte e fotografate |
+| `python3 verification/verify-jar.py` | superato |
+
+Le prove girano in GitHub Actions a ogni push. Il riepilogo dei log è in `verification/0.2.0/ci-results.txt`, le schermate nella stessa cartella. I test JUnit e il GameTest della 0.1.0 non sono stati modificati, salvo aggiunte in `NetworkingTest`.
+
+## Copertura
+
+- **Manifestazioni**: ognuna delle dodici è eseguita con una preghiera reale sull'altare e ne è verificato l'effetto sul mondo. Per Ptah sono verificati consumo singolo, maturazione, scadenza, cambio di patrono e rifiuto. Per Eris zombie e husk sono provati separatamente. Per Tyche la pesca passa dal tiro di loot reale e il Mixin è osservato anche nel JAR rimappato.
+- **Permessi**: area chiusa, provider che risponde DENY o UNKNOWN e provider che fallisce non cambiano nulla. Il comando di apertura richiede il livello operatore.
+- **Limiti di lavoro**: folla oltre 32 entità chiusa senza scelta arbitraria, quattro ammissioni per area.
+- **Stati incerti**: un errore dopo una possibile modifica viene registrato come UNCERTAIN, non viene ripetuto, non benedice e resta disponibile per la revisione.
+- **Persistenza**: formato v4, lettura di v1, v2 e v3, corruzione con ripresa dal backup, versione futura bloccata senza sovrascrittura, orologio del mondo tornato indietro.
+
+## JAR
+
+`release/nihil-divine-order-0.2.0.jar`, 223.816 byte
+SHA-256 `2f1b1fe63cd8214128da4239b0a84e97050417a66fa8e7e7313ce7efd7911ad9`
+
+Due build separate hanno prodotto lo stesso hash.
+
+## Limiti
+
+- Con qualunque mod diversa da Fabric API installata, senza un provider `nihil:protection`, tutte le manifestazioni sono negate. È la regola approvata UNKNOWN uguale a DENY. Nessun provider per mod di protezione esistenti è incluso.
+- La fortuna di pesca richiede una prima pesca normale in ogni sessione del server.
+- Non provati: due client reali collegati insieme, contorno privato del minerale visto da un client reale, mod di protezione reali, avvio con il punto di iniezione della pesca assente, distribuzione statistica del bottino, tempi in aree molto dense e intervallo naturale di autosalvataggio.
+- Mondo, inventari e dati NDO sono salvati separatamente. Un arresto fra i salvataggi può farli divergere. Nessuna garanzia exactly-once.
+- Un mondo salvato con la 0.2.0 non si apre con la 0.1.0. Fare una copia prima dell'aggiornamento.
+
+---
+
 # NDO 0.1.0 — rapporto di consolidamento
 
 ## Stato iniziale

@@ -1,0 +1,32 @@
+== gametest (commit bd5a980)
+[19:24:46] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+- nihil 0.2.0
+- nihil_test 0.2.0
+[19:24:58] [Server thread/INFO] (NDO GameTest) Created consequence marker
+[19:24:59] [Server thread/INFO] (NDO GameTest) Created restart marker
+[19:25:02] [Server thread/INFO] (Minecraft) ========= 24 GAME TESTS COMPLETE IN 4.809 s ======================
+[19:25:02] [Server thread/INFO] (Minecraft) All 24 required tests passed :)
+BUILD SUCCESSFUL in 20s
+== restart (commit bd5a980)
+[19:25:06] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+- nihil 0.2.0
+- nihil_test 0.2.0
+[19:25:19] [Server thread/INFO] (NDO GameTest) Verified restored consequences
+[19:25:19] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
+[19:25:22] [Server thread/INFO] (NDO GameTest) Verified restored event
+[19:25:22] [Server thread/INFO] (Minecraft) ========= 24 GAME TESTS COMPLETE IN 4.652 s ======================
+[19:25:22] [Server thread/INFO] (Minecraft) All 24 required tests passed :)
+BUILD SUCCESSFUL in 18s
+== production (commit bd5a980)
+[19:25:32] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+- nihil 0.2.0
+- nihil_test 0.2.0
+[19:25:45] [Server thread/INFO]: ========= 24 GAME TESTS COMPLETE IN 4.605 s ======================
+[19:25:45] [Server thread/INFO]: All 24 required tests passed :)
+BUILD SUCCESSFUL in 23s
+== client (commit bd5a980)
+[19:25:54] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+- nihil 0.2.0
+- nihil_test 0.2.0
+[19:26:15] [Render thread/INFO]: Client smoke test passed
+BUILD SUCCESSFUL in 28s

@@ -1,4 +1,4 @@
-# Nihil: Divine Order 0.1.0
+# Nihil: Divine Order 0.2.0
 
 A server-authoritative Fabric religion mod for Minecraft Java 1.21.1. Use Java 21, Fabric Loader 0.20.1 and Fabric API 0.116.19+1.21.1. Install the release JAR and Fabric API on the server and each client.
 
@@ -13,13 +13,57 @@ Press **K** to open Divine Order. Small screens use page navigation and the Rite
 
 Faith is shared and capped at 1000. Each affinity is independent and bounded from -100 to 100. Switching patrons preserves all values and cooldowns. Initiate is the initial affiliated rank. Devotee requires 100 faith and 20 patron affinity. Exemplar requires 300 faith and 60 patron affinity. Rank is derived from current values, so spending faith can lower it.
 
+## Divine influence
+
+A prayer that succeeds can move your patron to act once. The server looks near the lodestone and at what you hold, then picks one manifestation. When both kinds are possible it alternates between the environment and a creature or tool, starting with the environment. A prayer always keeps its faith and affinity, even when the manifestation fails. A failed or uncertain manifestation is never repeated or replaced.
+
+| Patron | Environment (4 blocks) | Creature or tool (6 blocks) |
+| --- | --- | --- |
+| Eloah | A wheat, carrot, potato or beetroot crop grows by one age | A wounded animal regains up to 2 health |
+| Ptah | Reserves a composter for 5 seconds. Your next compostable item always raises it by one level | A plain damaged iron pickaxe in your other hand regains 2 durability |
+| Tet | A copper block ages by one stage. Waxed copper is ignored | A drowning animal regains 40 ticks of air |
+| Tyche | Shows one ore within 5 blocks to you alone, for 15 seconds | Adds 1 luck to your next catch with the cast rod in your other hand, for 10 seconds |
+| Eris | A cobweb is removed without drops | A zombie or husk that hunts you gets Weakness I for 3 seconds |
+| Aethon | A small amethyst bud on budding amethyst becomes a medium bud | A burning mob outside fire and lava is put out |
+
+Ptah's composter also needs a compostable item in your hotbar. Tyche's catch becomes available after one normal catch in the current server session, which proves that the fishing hook of the mod works.
+
+### Blessings and curses
+
+A Devotee or Exemplar is blessed at each prayer, for 2 or 3 minutes. A manifestation that takes place blesses any rank, for 1 to 4 minutes. A Devotee or Exemplar who leaves a patron is cursed for 5 or 10 minutes, twice as long when the new patron is hostile to the old one and not at all when it is allied. Praying to that patron again halves the curse, and attuning lifts it. An Initiate leaves freely.
+
+| Divinity | Blessing | Curse |
+| --- | --- | --- |
+| Eloah | 2 more hearts | 2 fewer hearts |
+| Ptah | 15% faster mining | 15% slower mining |
+| Tet | 25% less fall damage | 25% more fall damage |
+| Tyche | 2 more experience per ore | 1 more tool wear per ore |
+| Eris | 10% more melee damage | 10% less melee damage |
+| Aethon | Burning lasts half as long | Burning lasts 50% longer |
+
+### Relations, events and reputation
+
+Relations between divinities start neutral in each world and move with offerings, rivalries, changes of patron and shared devotion. At 30 or -30 they become allied or hostile. A new village patron starts an Ascendancy, an alliance starts a Concord and a hostility starts a Discord. Each event covers 48 blocks for a few minutes and blesses the faithful inside it, or curses them in a Discord. Exemplars are safe from a Discord.
+
+Reputation belongs to one player in one village. Consecrating and making offerings to its patron raise it, supporting a rival lowers it. Villagers near the bell remember it through vanilla gossip, which changes their prices. Relations and reputation drift one point toward zero per world day.
+
+**Rites** shows your marks, relations and events. At a village bell it also shows your reputation there. `/nihil status` prints the same in chat, except for the reputation.
+
+### Server administration
+
+Divine influence is closed by default. An operator opens the current chunk with `/nihil influence allow` and closes it with `/nihil influence deny`. Ptah's repair and Tyche's catch need no open area. `/nihil influence status` explains what is allowed where you stand.
+
+NDO cannot know whether another mod protects the world. **When any mod other than Fabric API is installed, every manifestation is denied until a protection provider answers.** A provider is a class that implements `WorldProtection`, registered under the Fabric entrypoint `nihil:protection`. DENY, UNKNOWN and an exception all refuse the operation.
+
+`/nihil influence incidents` lists manifestations that ended as partial or uncertain, and `/nihil influence incidents acknowledge` closes them. At most 4 manifestations are admitted per altar chunk per minute.
+
 ## Canon
 
 The central definitions are in `domain/Divinity.java`. Eloah is male, blue, and associated with the seed and Life. Ptah is male, grey, and associated with the anvil and Work. Tet is a pink femboy, uses primarily it/its pronouns and represents Destiny. No symbol was specified for Tet. Tyche is female, green, and associated with the emerald and Fortune. Eris is female, red, and associated with the shield and Conflict. Aethon is androgynous, uses it/its, and is associated with the purple and black droplet. No principle was specified for Aethon.
 
 ## Build and verification
 
-Run `./gradlew build` and `./gradlew runGametest` with Java 21. The wrapper pins Gradle 8.14.4 and the build pins Loom 1.11.8. The remapped distributable is `build/libs/nihil-divine-order-0.1.0.jar`. The sources JAR is not a mod installation. The Game Test mod is separate and excluded from the release JAR.
+Run `./gradlew build` and `./gradlew runGametest` with Java 21. The wrapper pins Gradle 8.14.4 and the build pins Loom 1.11.8. The remapped distributable is `build/libs/nihil-divine-order-0.2.0.jar`. The sources JAR is not a mod installation. The Game Test mod is separate and excluded from the release JAR. `./gradlew runProductionGametest` and `./gradlew runProductionClient` run the distributable on a production Fabric server and client. GitHub Actions runs all of them on each push and uploads the JAR.
 
 See `VERIFICATION.md` and `verification/` for results and limitations. The client can be exercised with `./gradlew runClient`.
 
@@ -27,15 +71,19 @@ See `VERIFICATION.md` and `verification/` for results and limitations. The clien
 
 - `domain` owns immutable validated values, transitions, rank rules and canonical definitions.
 - `application` owns world-session maps and coordinates atomic player and village transitions.
-- `persistence` owns the versioned binary format. Version 1 is read without losing existing affiliations, affinities or village founders. Existing village patrons start with 50 support. Version 2 includes contribution cooldowns and all support values.
-- `platform` owns server lifecycle, commands, block interaction and bounded network messages. All mutations are performed on the owning server thread. Client requests can only open the view or change the requesting player's affiliation.
+- `persistence` owns the versioned binary format. Version 1 is read without losing existing affiliations, affinities or village founders. Existing village patrons start with 50 support. Version 2 includes contribution cooldowns and all support values. Version 3 adds the influence history, area windows, open areas and incidents. Version 4 adds marks, relations, reputation and events. Older versions load with these registers empty, and an unknown newer version blocks loading and saving instead of being overwritten. A world saved by 0.2.0 cannot be opened with 0.1.0. The file from before the first save is kept as `.bak` until the next save.
+- `platform` owns server lifecycle, commands, block interaction and bounded network messages. All mutations are performed on the owning server thread. Manifestations read at most 512 blocks and run 4 entity queries per tick, only in loaded chunks. Client requests can only open the view or change the requesting player's affiliation.
 - `client` owns the screen and key binding. The screen renders server snapshots and sends requests without deciding gameplay outcomes.
 
 Village keys use dimension and generated village start chunk. Only the clicked block's structure is checked. No world scans or chunk tickets are used. State is saved under the world root at `data/nihil-religion.dat`. The save hook writes a checksummed snapshot by atomic replacement and retains the previous file as `.bak`. Loading validates the main file and falls back to `.bak` when the main file is missing or invalid. A valid backup is required for recovery. If both files are absent, the world starts with empty religion data. If existing data cannot be recovered, loading fails without overwriting either file.
 
 After recovery, the next save repairs the main file even if gameplay has not changed. An invalid main file is preserved as `.rejected-<UUID>` before replacement, and the valid backup is left untouched. Normal saves rotate only a validated main file into the backup. Writes and backup copies use temporary files, forced file contents and atomic moves. A failed save propagates the error and leaves the session dirty or recovery pending. Atomic moves must be supported by the world filesystem.
 
+World chunks, inventories and NDO data are saved separately. A crash between those saves can lose or keep a manifestation in only one of them. NDO does not promise exactly-once effects and never repeats an uncertain one after a restart. Reservations and fishing permits are not saved.
+
 ## Network and release checks
+
+The 0.1.0 messages are unchanged. Marks, relations, events and reputation use the separate `nihil:influence_v1` message, sent only to clients that support it.
 
 The server validates request actions and deity names, rate-limits requests per player to one per five world ticks and clears the limit on disconnect. The client receives validated snapshots and cannot set faith, affinity or village support. If the screen channel is unavailable, `/nihil` and `/nihil status` provide clickable chat output.
 

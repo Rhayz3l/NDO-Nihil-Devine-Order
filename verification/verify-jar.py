@@ -2,11 +2,13 @@
 """Check the remapped NDO release without external dependencies."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
-jar = root / "release/nihil-divine-order-0.1.0.jar"
+version = re.search(r"^version = '([^']+)'", (root / "build.gradle").read_text(), re.M)[1]
+jar = root / f"release/nihil-divine-order-{version}.jar"
 with zipfile.ZipFile(jar) as archive:
     assert archive.testzip() is None, "Invalid ZIP"
     names = set(archive.namelist())
@@ -16,7 +18,7 @@ with zipfile.ZipFile(jar) as archive:
         require(path)
         return json.loads(archive.read(path))
     mod = read_json("fabric.mod.json")
-    assert mod["id"] == "nihil" and mod["version"] == "0.1.0"
+    assert mod["id"] == "nihil" and mod["version"] == version
     assert mod["depends"]["minecraft"] == "1.21.1"
     for entries in mod["entrypoints"].values():
         for entry in entries:
@@ -35,10 +37,14 @@ with zipfile.ZipFile(jar) as archive:
                 "screen.nihil.follow", "screen.nihil.leave", "screen.nihil.guide.prayer",
                 "screen.nihil.guide.village", "screen.nihil.status", "screen.nihil.detail_plain"]:
         assert key in lang, f"Missing translation {key}"
+    assert lang == json.loads((root / "src/main/resources/assets/nihil/lang/en_us.json").read_text()), "Different translations"
+    refmap = read_json("nihil-divine-order-refmap.json")["mappings"]
+    for name in ("ServerSaveMixin", "FishingLuckMixin"):
+        assert refmap.get(f"dev/nihil/divineorder/mixin/{name}"), f"{name} is not remapped"
     font = read_json("assets/nihil/font/pantheon.json")
     assert font["providers"][0]["file"] == "nihil:font/pantheon.png"
     require("assets/nihil/textures/font/pantheon.png")
-    assert not any("ReligionGameTest" in n or n.startswith("org/junit/") for n in names)
-print(f"ZIP, metadata, classes, mixin and resources OK; version 0.1.0")
+    assert not any(n.startswith("org/junit/") or re.search(r"GameTest|SmokeTest|TestProtection", n) for n in names)
+print(f"ZIP, metadata, classes, mixins and resources OK; version {version}")
 print(f"{jar.name}: {jar.stat().st_size} bytes")
 print(f"SHA-256 {hashlib.sha256(jar.read_bytes()).hexdigest()}")

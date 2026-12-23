@@ -64,20 +64,3 @@ jobs:
               subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
                              input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
           PY
-      # For environments that cannot reach the artifact storage. Runs only when the commit message asks for it.
-      - name: Publish files as check runs
-        if: always() && contains(github.event.head_commit.message, '[publish-files]')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import base64, glob, json, os, subprocess
-          for path in glob.glob('build/libs/*[0-9].jar') + glob.glob('build/production-client/screenshots/*.png'):
-              data = base64.b64encode(open(path, 'rb').read()).decode()
-              parts = [data[i:i + 60000] for i in range(0, len(data), 60000)]
-              for n, part in enumerate(parts):
-                  body = {'name': f'file {os.path.basename(path)} {n + 1:02}/{len(parts):02}', 'head_sha': os.environ['GITHUB_SHA'],
-                          'status': 'completed', 'conclusion': 'neutral', 'output': {'title': 'Base64', 'summary': 'Base64 part', 'text': part}}
-                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
-                                 input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
-          PY
