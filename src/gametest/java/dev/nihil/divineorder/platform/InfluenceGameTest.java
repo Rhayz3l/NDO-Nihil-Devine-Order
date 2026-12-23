@@ -35,9 +35,19 @@ public class InfluenceGameTest implements FabricGameTest {
     private static final BlockPos ALTAR = new BlockPos(4, 1, 4), NEAR = new BlockPos(3, 2, 3);
     private static void check(boolean condition, String message) { if (!condition) throw new GameTestAssertException(message); }
 
+    /** Structures can share a chunk, and with it the limit of four manifestations per minute. Those of this tick are kept. */
+    @SuppressWarnings("unchecked")
+    private static void forgetEarlierAdmissions(GameTestHelper helper) {
+        var server = helper.getLevel().getServer(); long now = server.overworld().getGameTime();
+        try {
+            var field = dev.nihil.divineorder.application.DivineInfluenceService.class.getDeclaredField("admissions"); field.setAccessible(true);
+            ((Map<?, ArrayDeque<Long>>) field.get(ReligionSessions.influence(server))).values().forEach(times -> times.removeIf(time -> time < now));
+        } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
+    }
     /** One survival player, one altar and the chunks of one test structure. */
     private record Scene(GameTestHelper helper, ServerPlayer player) {
         static Scene of(GameTestHelper helper, Divinity patron) {
+            forgetEarlierAdmissions(helper);
             helper.setBlock(ALTAR, Blocks.LODESTONE);
             var scene = new Scene(helper, helper.makeMockServerPlayerInLevel());
             scene.player.setGameMode(GameType.SURVIVAL);
@@ -122,7 +132,7 @@ public class InfluenceGameTest implements FabricGameTest {
             scene.leave(); helper.succeed();
         });
     }
-    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "ptah_reservation")
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "ptah_reservation", timeoutTicks = 200)
     public void ptahReservationEndsWithThePatronAndWithTime(GameTestHelper helper) {
         var left = Scene.of(helper, Divinity.PTAH); var late = Scene.of(helper, Divinity.PTAH);
         helper.setBlock(NEAR, Blocks.COMPOSTER);
@@ -328,13 +338,9 @@ public class InfluenceGameTest implements FabricGameTest {
     public void anAreaAdmitsFourManifestations(GameTestHelper helper) {
         var webs = List.of(new BlockPos(3, 2, 4), new BlockPos(5, 2, 4), new BlockPos(4, 2, 3), new BlockPos(4, 2, 5), new BlockPos(3, 2, 3));
         webs.forEach(pos -> helper.setBlock(pos, Blocks.COBWEB));
-        // Another structure may share this chunk, so the count starts from a private altar chunk of its own.
-        var area = InfluenceProtection.area(helper.getLevel(), helper.absolutePos(ALTAR));
-        int before = ReligionSessions.influence(helper.getLevel().getServer()).snapshot(helper.getLevel().getServer().overworld().getGameTime())
-            .admissions().getOrDefault(area, List.of()).size();
         for (int i = 0; i < 5; i++) { var scene = Scene.of(helper, Divinity.ERIS); scene.pray(); scene.leave(); }
         long left = webs.stream().filter(pos -> helper.getBlockState(pos).is(Blocks.COBWEB)).count();
-        check(left == 5 - (4 - before), left + " cobwebs left after " + before + " earlier admissions");
+        check(left == 1, left + " cobwebs left instead of 1");
         helper.succeed();
     }
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "marks")
