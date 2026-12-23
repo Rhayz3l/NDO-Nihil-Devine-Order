@@ -149,6 +149,40 @@ public class InfluenceGameTest implements FabricGameTest {
             left.leave(); late.leave(); helper.succeed();
         });
     }
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "ptah_closed")
+    public void ptahLeavesARefusedOfferingToVanilla(GameTestHelper helper) {
+        var scene = Scene.of(helper, Divinity.PTAH); var player = scene.player;
+        helper.setBlock(NEAR, Blocks.COMPOSTER);
+        player.getInventory().setItem(5, new ItemStack(Items.WHEAT_SEEDS));
+        scene.pray(); scene.open(false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT_SEEDS, 5));
+        scene.use(NEAR, InteractionHand.MAIN_HAND);
+        check(DivineManifestations.reservation(player.getUUID()) == null, "A refused offering can be tried again");
+        check(!scene.has(MarkType.BLESSING_PTAH), "A refused offering must not bless");
+        check(player.getMainHandItem().getCount() == 4, "Vanilla must take one item, and NDO none");
+        scene.leave(); helper.succeed();
+    }
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "uncertain", timeoutTicks = 200)
+    public void anInterruptedEffectIsRecordedAndNeverRepeated(GameTestHelper helper) {
+        var scene = Scene.of(helper, Divinity.ELOAH); var influence = ReligionSessions.influence(scene.player.server);
+        int[] calls = {0};
+        var broken = new net.minecraft.world.entity.animal.Cow(EntityType.COW, helper.getLevel()) {
+            @Override public void heal(float amount) { calls[0]++; setHealth(getHealth() + 1); throw new IllegalStateException("Expected failure of a test"); }
+        };
+        broken.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(NEAR))); broken.setHealth(5);
+        helper.getLevel().addFreshEntity(broken);
+        influence.acknowledgeIncidents();
+        scene.pray();
+        check(calls[0] == 1, "The effect ran " + calls[0] + " times");
+        check(influence.incidents().size() == 1 && influence.incidents().getFirst().outcome() == DivineOpportunity.Outcome.UNCERTAIN, "The uncertain result was not recorded");
+        check(!scene.has(MarkType.BLESSING_ELOAH), "An uncertain manifestation must not bless");
+        helper.runAfterDelay(110, () -> {
+            check(calls[0] == 1 && broken.getHealth() == 6, "The effect was repeated or undone");
+            check(influence.snapshot(scene.tick()).incidents().size() == 1, "The checkpoint lost the incident");
+            check(influence.acknowledgeIncidents() == 1 && influence.incidents().isEmpty(), "The operator could not close the incident");
+            broken.discard(); scene.leave(); helper.succeed();
+        });
+    }
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "ptah_repair")
     public void ptahRepairsOnlyAPlainIronPickaxe(GameTestHelper helper) {
         var expected = new LinkedHashMap<ItemStack, Integer>();
