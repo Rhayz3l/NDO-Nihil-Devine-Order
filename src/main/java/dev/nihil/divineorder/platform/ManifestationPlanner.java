@@ -258,7 +258,7 @@ final class ManifestationPlanner {
         if (type == ManifestationType.TYCHE_FISHING_LUCK) {
             var hook = player.fishing;
             if (FishingLuck.available(player, hook) &&
-                InfluenceProtection.allowed(player, world, player.blockPosition(), ENTITY, false))
+                InfluenceProtection.allowed(player, world, hook, ENTITY, false))
                 result.add(new Plan(new Candidate(type, new EntityTarget(hook.getUUID()), 0), origin, null, null));
             return result;
         }
@@ -271,7 +271,7 @@ final class ManifestationPlanner {
         // An overflow closes the search instead of choosing from an arbitrary subset.
         if (mobs.size() > QUERY_RESULTS) throw new BudgetExceeded();
         var budget = new Reads(64);
-        for (var mob : mobs) if (InfluenceProtection.allowed(player, world, mob.blockPosition(), ENTITY, true) && released(type, world, mob, budget))
+        for (var mob : mobs) if (InfluenceProtection.allowed(player, world, mob, ENTITY, true) && released(type, world, mob, budget))
             result.add(new Plan(new Candidate(type, new EntityTarget(mob.getUUID()), distance(origin, mob.blockPosition())), origin, null, null));
         return result;
     }

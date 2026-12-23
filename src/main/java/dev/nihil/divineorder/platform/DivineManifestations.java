@@ -74,7 +74,7 @@ public final class DivineManifestations {
         if (selected.state() != State.SELECTED) {
             if (result.rejection() == Rejection.AREA_LIMIT) tell(p, "message.nihil.manifestation.area_limit");
             else if (selected.state() == State.NO_CANDIDATE)
-                tell(p, !InfluenceProtection.uncovered().isEmpty() ? "message.nihil.manifestation.unprotected"
+                tell(p, !InfluenceProtection.uncovered(BLOCK).isEmpty() ? "message.nihil.manifestation.unprotected"
                     : influence.areaEnabled(o.prayer().area()) ? "message.nihil.manifestation.none" : "message.nihil.manifestation.closed_area");
             else tell(p, "message.nihil.manifestation.failed");
             return;
@@ -169,7 +169,7 @@ public final class DivineManifestations {
         var type = plan.candidate().type();
         if (!(world.getEntity(((EntityTarget) plan.candidate().target()).id()) instanceof Mob m) ||
             m.distanceToSqr(Vec3.atCenterOf(plan.origin())) > 36 || !ManifestationPlanner.loaded(world, m.blockPosition()) ||
-            !ManifestationPlanner.eligibleMob(type, m, p) || !InfluenceProtection.allowed(p, world, m.blockPosition(), ENTITY, true) ||
+            !ManifestationPlanner.eligibleMob(type, m, p) || !InfluenceProtection.allowed(p, world, m, ENTITY, true) ||
             !ManifestationPlanner.released(type, world, m, Reads.reserve(64, tick))) return Outcome.REJECTED;
         trace.touched = true;
         boolean applied = switch (type) {
@@ -209,7 +209,7 @@ public final class DivineManifestations {
     private static Outcome favorCatch(ServerPlayer p, ServerLevel world, Plan plan, Trace trace, long tick) {
         FishingHook hook = p.fishing;
         if (hook == null || !hook.getUUID().equals(((EntityTarget) plan.candidate().target()).id()) || !FishingLuck.available(p, hook) ||
-            !InfluenceProtection.allowed(p, world, p.blockPosition(), ENTITY, false)) return Outcome.REJECTED;
+            !InfluenceProtection.allowed(p, world, hook, ENTITY, false)) return Outcome.REJECTED;
         trace.touched = true;
         FishingLuck.grant(p, hook, tick);
         expiries.add(new Expiry(Math.addExact(tick, FishingLuck.DURATION), p.getUUID(), Permit.FISHING));

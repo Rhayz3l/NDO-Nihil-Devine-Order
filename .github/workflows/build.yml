@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -32,22 +32,54 @@ jobs:
           ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
           # The second run starts from the saved world and checks what survived the restart.
           ./gradlew runGametest --console=plain 2>&1 | tee restart.log
-          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event'; do
+          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event' 'Verified the Common Protection API'; do
             grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
           done
-      - name: Production server and client with the distributed JAR
+      - name: Production servers with the distributed JAR
         run: |
           set -o pipefail
-          ./gradlew runProductionGametest --console=plain 2>&1 | tee production.log
-          mkdir -p build/production-client && echo 'onboardAccessibility:false' > build/production-client/options.txt
-          timeout 300 ./gradlew runProductionClient --console=plain 2>&1 | tee client.log
-          grep -q 'Client smoke test passed' client.log
+          run() {
+            task=$1 log=$2; shift 2
+            timeout 600 ./gradlew "$task" --console=plain 2>&1 | tee "$log"
+            for line in "$@"; do grep -q "$line" "$log" || { echo "Missing in $task: $line" | tee -a "$log"; exit 1; }; done
+          }
+          # NDO and Fabric API alone, then next to other mods, then on a hook class without the expected call.
+          run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave'
+          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified generic mods' 'Verified a real claim of Flan'
+          run runGametestWithoutFishingHook no-fishing.log 'Verified a start without the fishing injection point'
+      - name: Production clients with the distributed JAR
+        run: |
+          set -o pipefail
+          for kind in production compatibility; do
+            mkdir -p "build/$kind-client" && echo 'onboardAccessibility:false' > "build/$kind-client/options.txt"
+          done
+          timeout 400 ./gradlew runProductionClient --console=plain 2>&1 | tee client.log
+          grep -q 'Client smoke test passed with no other mod' client.log
+          timeout 400 ./gradlew runCompatibilityClient --console=plain 2>&1 | tee sodium-client.log
+          grep -q 'Client smoke test passed with sodium' sodium-client.log
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: nihil-divine-order
           path: build/libs/*.jar
           if-no-files-found: error
+      - name: Publish files as check runs
+        if: always() && contains(github.event.head_commit.message, '[publish-files]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, glob, json, os, subprocess
+          for path in glob.glob('build/libs/*[0-9].jar') + glob.glob('build/*-client/screenshots/*.png'):
+              data = base64.b64encode(open(path, 'rb').read()).decode()
+              parts = [data[i:i + 60000] for i in range(0, len(data), 60000)]
+              name = os.path.basename(path) if path.endswith('.jar') else path.split('/')[1] + '-' + os.path.basename(path)
+              for n, part in enumerate(parts):
+                  body = {'name': f'file {name} {n + 1:02}/{len(parts):02}', 'head_sha': os.environ['GITHUB_SHA'],
+                          'status': 'completed', 'conclusion': 'neutral', 'output': {'title': 'Base64', 'summary': 'Base64 part', 'text': part}}
+                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                                 input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          PY
       - name: Publish log excerpt as a check run
         if: always()
         env:
@@ -56,7 +88,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('build', 'gametest', 'restart', 'production', 'client'):
+          for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'no-fishing', 'client', 'sodium-client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',

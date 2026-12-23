@@ -29,10 +29,14 @@ public final class ReligionCommands {
                 boolean enabled = ReligionSessions.influence(p.server).areaEnabled(InfluenceProtection.area(p.serverLevel(), p.blockPosition()));
                 ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.area",
                     ReligionText.text(enabled ? "message.nihil.influence.enabled" : "message.nihil.influence.disabled")), false);
-                var uncovered = InfluenceProtection.uncovered();
-                ctx.getSource().sendSuccess(() -> uncovered.isEmpty() ? ReligionText.text("message.nihil.influence.providers", InfluenceProtection.providerCount())
-                    : ReligionText.text("message.nihil.influence.uncovered", String.join(", ", uncovered.subList(0, Math.min(uncovered.size(), 10))), uncovered.size()), false);
-                return enabled && uncovered.isEmpty() ? 1 : 0;
+                var setup = InfluenceProtection.setup();
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.systems",
+                    setup.systems().isEmpty() ? "-" : String.join(", ", setup.systems().keySet()), setup.generic().size()), false);
+                var silent = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK);
+                var silentOres = InfluenceProtection.uncovered(WorldProtection.Operation.REVEAL);
+                if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", String.join(", ", silent)), false);
+                else if (!silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
+                return enabled && silent.isEmpty() ? 1 : 0;
             }));
             policy.then(Commands.literal("incidents").executes(ctx -> {
                 var incidents = ReligionSessions.influence(ctx.getSource().getServer()).incidents();

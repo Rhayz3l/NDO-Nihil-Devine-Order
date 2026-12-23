@@ -31,6 +31,8 @@ final class DivineRites {
         var religion = ReligionSessions.state(p.server);
         var before = religion.player(p.getUUID());
         religion.affiliate(p.getUUID(), next);
+        // The gift of a patron does not outlast the bond, like the reservation and the fishing permit.
+        if (before.affiliation() != next) OreReveal.hide(p);
         report(p, null, ReligionSessions.consequences(p.server).affiliated(p.getUUID(), before, next, site(p.serverLevel(), p.blockPosition()), now(p)));
     }
     /** Called once after a successful prayer. Nothing here can undo it. */
@@ -73,7 +75,7 @@ final class DivineRites {
         world.getEntities(EntityTypeTest.forClass(Villager.class), new AABB(bell).inflate(WITNESS_RADIUS), Villager::isAlive, witnesses, WITNESSES + 1);
         if (witnesses.size() > WITNESSES) return;
         for (var villager : witnesses) {
-            if (!InfluenceProtection.allowed(p, world, villager.blockPosition(), WorldProtection.Operation.ENTITY, false)) continue;
+            if (!InfluenceProtection.allowed(p, world, villager, WorldProtection.Operation.ENTITY, false)) continue;
             if (regard == Regard.SHUNNED) {
                 if (villager.getPlayerReputation(p) > -25) villager.getGossips().add(p.getUUID(), GossipType.MINOR_NEGATIVE, 10);
             } else villager.getGossips().add(p.getUUID(), GossipType.MINOR_POSITIVE, regard == Regard.REVERED ? 10 : 5);

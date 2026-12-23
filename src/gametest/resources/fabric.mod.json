@@ -5,9 +5,11 @@
   "name": "NDO Game Tests",
   "environment": "*",
   "entrypoints": {
-    "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest"],
+    "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest",
+      "dev.nihil.divineorder.platform.ProtectionGameTest"],
     "client": ["dev.nihil.divineorder.client.ClientSmokeTest"],
     "nihil:protection": ["dev.nihil.divineorder.platform.TestProtection"]
   },
+  "mixins": ["nihil_test.mixins.json"],
   "depends": { "nihil": "*" }
 }

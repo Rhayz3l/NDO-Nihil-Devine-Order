@@ -90,6 +90,11 @@ class ConsequencePersistenceTest {
         assertEquals(loaded, store.load());
         // The untouched 0.1.0 file is the backup of the first migrated save.
         assertArrayEquals(original, Files.readAllBytes(temp.resolve("baseline.dat.bak")));
+        // The second save replaces the backup. The copy for a return to 0.1.0 is written once and stays.
+        store.save(loaded);
+        assertFalse(Arrays.equals(original, Files.readAllBytes(temp.resolve("baseline.dat.bak"))));
+        assertArrayEquals(original, Files.readAllBytes(temp.resolve("baseline.dat.v2")));
+        assertTrue(Files.notExists(temp.resolve("baseline.dat.v4")));
         // An empty archive restores at the current time instead of being read as a rewind.
         assertFalse(FaithConsequenceService.restore(loaded.consequences(), 5000).dirty());
     }

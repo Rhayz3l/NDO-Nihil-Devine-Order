@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.nihil.divineorder.testmixin",
+  "plugin": "dev.nihil.divineorder.platform.FishingHookCutter",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["FishingHookCutMixin"]
+}

@@ -275,10 +275,17 @@ public final class ReligionStore {
                 // A missing main with an invalid backup is also unrecoverable.
                 read(backup());
             }
-            if (mainValid) atomicCopy(file, backup(), "nihil-backup-");
+            if (mainValid) { keepOlderVersion(); atomicCopy(file, backup(), "nihil-backup-"); }
             Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING);
             recoveryPending = false;
         } finally { Files.deleteIfExists(temp); }
+    }
+
+    /** Keeps the last file that an older release can open. The backup is replaced by the second save. */
+    private void keepOlderVersion() throws IOException {
+        int version;
+        try (var in = new DataInputStream(Files.newInputStream(file))) { in.readInt(); version = in.readInt(); }
+        if (version < VERSION) atomicCopy(file, file.resolveSibling(file.getFileName() + ".v" + version), "nihil-version-");
     }
 
     private void preserveRejectedMain() throws IOException {

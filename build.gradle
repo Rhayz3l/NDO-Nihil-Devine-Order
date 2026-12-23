@@ -4,13 +4,28 @@ plugins {
 group = 'dev.nihil.divineorder'
 version = '0.2.0'
 base { archivesName = 'nihil-divine-order' }
-repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.nucleoid.xyz/'; content { includeGroup 'eu.pb4' } }
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+// Mods of other authors, used only to check that NDO works next to them. None of them is distributed.
+configurations { compatibilityServer { transitive = false }; compatibilityClient { transitive = false } }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.20.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
     productionRuntimeMods 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+    // Optional at run time: the development runs have it, the plain production runs do not.
+    modCompileOnly('eu.pb4:common-protection-api:1.0.0') { transitive = false }
+    modLocalRuntime('eu.pb4:common-protection-api:1.0.0') { transitive = false }
+    compatibilityServer 'eu.pb4:common-protection-api:1.0.0'
+    compatibilityServer 'maven.modrinth:flan:1.21.1-1.11.0'
+    compatibilityServer 'maven.modrinth:lithium:mc1.21.1-0.15.4-fabric'
+    compatibilityServer 'maven.modrinth:ferrite-core:7.0.2-hotfix-fabric'
+    compatibilityClient 'maven.modrinth:sodium:mc1.21.1-0.6.13-fabric'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -55,15 +70,29 @@ def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task
     archiveClassifier = 'gametest'
     destinationDirectory = layout.buildDirectory.dir('gametest-libs')
 }
-tasks.register('runProductionGametest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
-    installerVersion = '1.0.3'
-    mods.from remapGametestJar
-    jvmArgs.add '-Dfabric-api.gametest'
-    runDir = layout.buildDirectory.dir('production-server')
+def productionServer = { String name, String directory, Closure more ->
+    tasks.register(name, net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        installerVersion = '1.0.3'
+        mods.from remapGametestJar
+        jvmArgs.add '-Dfabric-api.gametest'
+        runDir = layout.buildDirectory.dir(directory)
+        configure more
+    }
 }
-tasks.register('runProductionClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    mods.from remapGametestJar
-    jvmArgs.add '-Dnihil.client-smoke=true'
-    useXVFB = System.getenv('CI') != null
-    runDir = layout.buildDirectory.dir('production-client')
+productionServer('runProductionGametest', 'production-server') {}
+productionServer('runCompatibilityGametest', 'compatibility-server') { mods.from configurations.compatibilityServer }
+productionServer('runGametestWithoutFishingHook', 'no-fishing-server') { jvmArgs.add '-Dnihil.no-fishing-hook=true' }
+def productionClient = { String name, String directory, Closure more ->
+    tasks.register(name, net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        mods.from remapGametestJar
+        jvmArgs.add '-Dnihil.client-smoke=true'
+        useXVFB = System.getenv('CI') != null
+        runDir = layout.buildDirectory.dir(directory)
+        configure more
+    }
+}
+productionClient('runProductionClient', 'production-client') {}
+productionClient('runCompatibilityClient', 'compatibility-client') {
+    mods.from configurations.compatibilityClient
+    jvmArgs.add '-Dnihil.expect-mod=sodium'
 }

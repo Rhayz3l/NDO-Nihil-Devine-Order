@@ -23,6 +23,10 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.*;
 import org.slf4j.LoggerFactory;
 import java.util.*;
@@ -32,8 +36,8 @@ import java.util.*;
  * budgets of a tick are shared by all players.
  */
 public class InfluenceGameTest implements FabricGameTest {
-    private static final BlockPos ALTAR = new BlockPos(4, 1, 4), NEAR = new BlockPos(3, 2, 3);
-    private static void check(boolean condition, String message) { if (!condition) throw new GameTestAssertException(message); }
+    static final BlockPos ALTAR = new BlockPos(4, 1, 4), NEAR = new BlockPos(3, 2, 3);
+    static void check(boolean condition, String message) { if (!condition) throw new GameTestAssertException(message); }
 
     /** Structures can share a chunk, and with it the limit of four manifestations per minute. Those of this tick are kept. */
     @SuppressWarnings("unchecked")
@@ -45,7 +49,7 @@ public class InfluenceGameTest implements FabricGameTest {
         } catch (ReflectiveOperationException failure) { throw new IllegalStateException(failure); }
     }
     /** One survival player, one altar and the chunks of one test structure. */
-    private record Scene(GameTestHelper helper, ServerPlayer player) {
+    record Scene(GameTestHelper helper, ServerPlayer player) {
         static Scene of(GameTestHelper helper, Divinity patron) {
             forgetEarlierAdmissions(helper);
             helper.setBlock(ALTAR, Blocks.LODESTONE);
@@ -241,6 +245,10 @@ public class InfluenceGameTest implements FabricGameTest {
         check(OreReveal.of(player.getUUID()) != null, "The reveal ended too early");
         OreReveal.expire(player.server, player.getUUID(), reveal.expires());
         check(OreReveal.of(player.getUUID()) == null, "The reveal did not expire");
+        // The indication belongs to the patron who gave it.
+        OreReveal.show(player, helper.getLevel(), helper.absolutePos(ore), scene.block(ore), scene.tick());
+        player.server.getCommands().performPrefixedCommand(player.createCommandSourceStack(), "nihil leave");
+        check(OreReveal.of(player.getUUID()) == null, "The reveal survived a change of patron");
         scene.leave(); helper.succeed();
     }
     private static FishingHook cast(Scene scene) {
@@ -249,7 +257,7 @@ public class InfluenceGameTest implements FabricGameTest {
         check(scene.player.fishing == hook, "The hook is not active");
         return hook;
     }
-    /** Runs the real loot path, which the mixin observes. */
+    /** Runs the real loot path, which the mixin changes. */
     private static void reelIn(Scene scene, FishingHook hook) throws ReflectiveOperationException {
         // One of these counters is the bite. Their names differ in the distributed JAR, and no other one affects the catch.
         for (var field : FishingHook.class.getDeclaredFields()) {
@@ -261,14 +269,22 @@ public class InfluenceGameTest implements FabricGameTest {
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "tyche_fishing")
     public void tycheFavorsOneCatchOfOneHook(GameTestHelper helper) throws Exception {
         FishingLuck.reset();
-        var unseen = Scene.of(helper, Divinity.TYCHE); var scene = Scene.of(helper, Divinity.TYCHE); var other = Scene.of(helper, Divinity.TYCHE);
-        for (var s : List.of(unseen, scene, other)) s.player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.FISHING_ROD));
-        var first = cast(unseen);
-        unseen.pray();
-        check(!FishingLuck.permitted(unseen.player.getUUID()), "A permit was given before the injection point was observed");
-        reelIn(unseen, first);
-        check(FishingLuck.observed(), "The mixin did not run on a real catch");
+        var scene = Scene.of(helper, Divinity.TYCHE); var other = Scene.of(helper, Divinity.TYCHE);
+        for (var s : List.of(scene, other)) s.player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.FISHING_ROD));
         var hook = cast(scene); var stranger = cast(other);
+        if (FishingHookCutter.enabled()) {
+            // This server started with a hook class that no longer has the call NDO needs.
+            check(!FishingHookProbe.injected(), "The missing injection point was not noticed");
+            scene.pray();
+            check(!FishingLuck.permitted(scene.player.getUUID()), "A permit was given although nothing can use it");
+            check(!scene.has(MarkType.BLESSING_TYCHE), "A manifestation that did not happen must not bless");
+            reelIn(scene, hook);
+            check(!helper.getEntities(EntityType.ITEM, new BlockPos(4, 1, 6), 8).isEmpty(), "Vanilla fishing stopped working");
+            stranger.discard(); helper.killAllEntitiesOfClass(ItemEntity.class);
+            LoggerFactory.getLogger("NDO GameTest").info("Verified a start without the fishing injection point");
+            scene.leave(); other.leave(); helper.succeed(); return;
+        }
+        check(FishingHookProbe.injected(), "The mixin is missing from the hook class");
         scene.pray();
         check(FishingLuck.permitted(scene.player.getUUID()), "The hook was not favored");
         check(FishingLuck.adjust(stranger, 2) == 2 && FishingLuck.permitted(scene.player.getUUID()), "Another hook used the permit");
@@ -281,7 +297,33 @@ public class InfluenceGameTest implements FabricGameTest {
         check(FishingLuck.adjust(next, 2) == 2, "An expired permit worked");
         next.discard(); stranger.discard();
         helper.killAllEntitiesOfClass(ItemEntity.class);
-        unseen.leave(); scene.leave(); other.leave(); helper.succeed();
+        scene.leave(); other.leave(); helper.succeed();
+    }
+    /** Rolls the vanilla table with the luck of an ordinary hook and of a favored one. The seeds are fixed. */
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "tyche_statistics")
+    public void aFavoredCatchBringsMoreTreasure(GameTestHelper helper) {
+        var scene = Scene.of(helper, Divinity.TYCHE); var level = helper.getLevel();
+        scene.player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.FISHING_ROD));
+        var hook = cast(scene);
+        // Rods are left out, because they are also junk.
+        var treasure = Set.of(Items.NAME_TAG, Items.SADDLE, Items.BOW, Items.ENCHANTED_BOOK, Items.NAUTILUS_SHELL);
+        var table = level.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.FISHING);
+        FishingLuck.grant(scene.player, hook, scene.tick());
+        int rolls = 20_000; int[] found = new int[2];
+        float[] luck = {0, FishingLuck.adjust(hook, 0)};
+        for (int i = 0; i < 2; i++) {
+            var params = new LootParams.Builder(level).withParameter(LootContextParams.ORIGIN, hook.position())
+                .withParameter(LootContextParams.TOOL, scene.player.getOffhandItem()).withParameter(LootContextParams.THIS_ENTITY, hook)
+                .withLuck(luck[i]).create(LootContextParamSets.FISHING);
+            var seeds = new Random(1); int kind = i;
+            for (int n = 0; n < rolls; n++) table.getRandomItems(params, seeds.nextLong(), stack -> { if (treasure.contains(stack.getItem())) found[kind]++; });
+        }
+        // The weights of the table give 5/100 and 7/99, of which five entries out of six are counted here.
+        double plain = found[0] / (double) rolls, favored = found[1] / (double) rolls;
+        LoggerFactory.getLogger("NDO GameTest").info("Treasure without favor {}, with favor {}", plain, favored);
+        check(Math.abs(plain - 5 / 100.0 * 5 / 6) < 0.006, "An ordinary catch has a treasure share of " + plain);
+        check(Math.abs(favored - 7 / 99.0 * 5 / 6) < 0.006, "A favored catch has a treasure share of " + favored);
+        hook.discard(); scene.leave(); helper.succeed();
     }
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "eris_web")
     public void erisClearsOneCobwebWithoutDrops(GameTestHelper helper) {
