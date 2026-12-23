@@ -31,6 +31,7 @@ class ModSurveyTest {
         new Mod("thornsrework", "Thorns Rework", "Reworks Thorns retaliation and adds projectile protection.", false),
         new Mod("dailyrewards", "DailyRewards", "DailyRewards allow you to claim your Hypixel daily rewards in game.", false),
         new Mod("clickvillagers", "ClickVillagers", "Pick villagers up, change their biomes, claim them and much more!", false),
+        // Locks on containers, which no manifestation touches.
         new Mod("htm", "Hey That's Mine", "Serverside container locking mod for fabric", false),
         new Mod("common-protection-api", "Common Protection API", "General API for mods to check area protection", false),
         new Mod("silent", null, null, false));
@@ -51,6 +52,9 @@ class ModSurveyTest {
         new Mod("orbis", "Orbis", "A modern, multi-platform region protection plugin for Minecraft: Java Edition.", false),
         new Mod("libreria_claims", "Libreria Claims", "Protects against others building", false),
         new Mod("sewing-machine", "Sewing Machine", "A mod for sewing your worlds chunks together. Provides chunk claiming and other server utilities.", false),
+        new Mod("nullprotect", "NullProtect", "Server protection suit", false),
+        new Mod("simpleclaims", "SimpleClaims", null, false),
+        new Mod("nogrief", null, "", false),
         new Mod("visitor_protection", "Visitor Protection", "Lets anyone join while only configured builders can edit the world.", false));
 
     @Test void genericModsAreNotTakenForProtection() {

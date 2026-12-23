@@ -33,7 +33,7 @@ final class ModSurvey {
     private static final Set<String> ORE_HIDING = Set.of("antixray");
     /** Its description speaks of protection, but it only passes questions on to the claim mods that register with it. */
     static final String COMMON_API = "common-protection-api";
-    private static final Pattern NAME = Pattern.compile("\\b(claims?|claiming|protect\\w*|factions?|(anti ?)?grief\\w*)\\b");
+    private static final Pattern NAME = Pattern.compile("\\b(\\w*claims|claim|claiming|\\w*protect\\w*|factions?|\\w*grief\\w*)\\b");
     private static final String LAND = "(land|chunks?|regions?|areas?|territor\\w+|bases?|builds?|creations?|spawn|plots?)";
     private static final Pattern DESCRIPTION = Pattern.compile("\\b" + LAND + "\\W+(claim|protect)\\w*|\\bworld protect\\w*|" +
         "\\b(claim|protect)\\w*\\W+((your|their|the|my|own|an?|his|her|other|players?|s)\\W+)*" + LAND + "\\b|" +
