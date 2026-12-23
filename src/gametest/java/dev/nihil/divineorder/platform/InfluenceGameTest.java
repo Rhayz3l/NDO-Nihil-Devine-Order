@@ -122,7 +122,8 @@ public class InfluenceGameTest implements FabricGameTest {
         scene.pray();
         check(DivineManifestations.reservation(player.getUUID()) != null, "The composter was not reserved");
         check(scene.block(NEAR).getValue(ComposterBlock.LEVEL) == 6, "The composter changed before the offering");
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        // Not a stick, which Flan uses to inspect claims.
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BRICK));
         check(scene.use(NEAR, InteractionHand.MAIN_HAND) == InteractionResult.PASS, "An unrelated item was accepted");
         check(DivineManifestations.reservation(player.getUUID()) != null, "An unrelated item closed the reservation");
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT_SEEDS, 5));
