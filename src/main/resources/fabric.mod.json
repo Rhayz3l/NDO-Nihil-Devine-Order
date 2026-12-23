@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "nihil",
+  "version": "${version}",
+  "name": "Nihil: Divine Order",
+  "description": "A world-scoped divine religion system.",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.nihil.divineorder.platform.NihilMod"
+    ],
+    "client": [
+      "dev.nihil.divineorder.client.NihilClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "mixins": [
+    "nihil.mixins.json"
+  ]
+}

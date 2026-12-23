@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.nihil.divineorder.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ServerSaveMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

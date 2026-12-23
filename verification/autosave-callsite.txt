@@ -1,0 +1,36 @@
+      35: lcmp
+      36: iflt          52
+      39: aload_0
+      40: lload_2
+      41: putfield      #1826               // Field lastServerStatus:J
+      44: aload_0
+      45: aload_0
+      46: invokevirtual #1438               // Method buildServerStatus:()Lnet/minecraft/network/protocol/status/ServerStatus;
+      49: putfield      #1440               // Field status:Lnet/minecraft/network/protocol/status/ServerStatus;
+      52: aload_0
+      53: dup
+      54: getfield      #434                // Field ticksUntilAutosave:I
+      57: iconst_1
+      58: isub
+      59: putfield      #434                // Field ticksUntilAutosave:I
+      62: aload_0
+      63: getfield      #434                // Field ticksUntilAutosave:I
+      66: ifgt          128
+      69: aload_0
+      70: aload_0
+      71: invokevirtual #1831               // Method computeNextAutosaveInterval:()I
+      74: putfield      #434                // Field ticksUntilAutosave:I
+      77: getstatic     #720                // Field LOGGER:Lorg/slf4j/Logger;
+      80: ldc_w         #1833               // String Autosave started
+      83: invokeinterface #1836,  2         // InterfaceMethod org/slf4j/Logger.debug:(Ljava/lang/String;)V
+      88: aload_0
+      89: getfield      #388                // Field profiler:Lnet/minecraft/util/profiling/ProfilerFiller;
+      92: ldc_w         #1837               // String save
+      95: invokeinterface #1490,  2         // InterfaceMethod net/minecraft/util/profiling/ProfilerFiller.push:(Ljava/lang/String;)V
+     100: aload_0
+     101: iconst_1
+     102: iconst_0
+     103: iconst_0
+     104: invokevirtual #1839               // Method saveEverything:(ZZZ)Z
+     107: pop
+     108: aload_0

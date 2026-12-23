@@ -1,0 +1,5 @@
+[22:25:03] [Server thread/INFO] (Minecraft) Started game test server
+[22:25:04] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
+[22:25:04] [Server thread/INFO] (Minecraft) ========= 1 GAME TESTS COMPLETE IN 1.118 s ======================
+[22:25:04] [Server thread/INFO] (Minecraft) All 1 required tests passed :)
+BUILD SUCCESSFUL in 23s

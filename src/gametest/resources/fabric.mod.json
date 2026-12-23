@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "nihil_test",
+  "version": "0.1.0",
+  "name": "NDO Game Tests",
+  "environment": "server",
+  "entrypoints": { "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest"] },
+  "depends": { "nihil": "*" }
+}

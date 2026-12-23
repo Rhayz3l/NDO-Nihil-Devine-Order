@@ -1,0 +1,13 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "nihil:font/pantheon.png",
+      "height": 12,
+      "ascent": 10,
+      "chars": [
+        "\ue000\ue001\ue002\ue003\ue004\ue005"
+      ]
+    }
+  ]
+}

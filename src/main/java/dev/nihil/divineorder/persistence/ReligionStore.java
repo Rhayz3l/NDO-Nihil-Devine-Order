@@ -1,0 +1,218 @@
+package dev.nihil.divineorder.persistence;
+
+import dev.nihil.divineorder.application.ReligionService.Snapshot;
+import dev.nihil.divineorder.domain.Divinity;
+import dev.nihil.divineorder.domain.InfluenceArchive;
+import dev.nihil.divineorder.domain.DivineOpportunity.Area;
+import dev.nihil.divineorder.domain.DivineOpportunity.Outcome;
+import dev.nihil.divineorder.domain.ManifestationType.Category;
+import dev.nihil.divineorder.domain.Religion.*;
+import java.io.*;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.CRC32C;
+import static java.nio.file.StandardCopyOption.*;
+import static java.nio.file.StandardOpenOption.*;
+
+/** Versioned, checksummed world file. Invalid existing data is never replaced with an empty state. */
+public final class ReligionStore {
+    private static final int MAGIC = 0x4E444F31, VERSION = 3, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
+    private static final class UnsupportedVersion extends IOException {
+        UnsupportedVersion(int version) { super("Unsupported religion data version: " + version); }
+    }
+    private final Path file;
+    private boolean recoveryPending;
+    public ReligionStore(Path file) { this.file = file.toAbsolutePath().normalize(); }
+    public boolean recoveryPending() { return recoveryPending; }
+    private Path backup() { return file.resolveSibling(file.getFileName() + ".bak"); }
+
+    /** A missing pair is a new world. Any existing unreadable pair fails closed. */
+    public Snapshot load() throws IOException {
+        recoveryPending = false;
+        boolean mainMissing = Files.notExists(file), backupMissing = Files.notExists(backup());
+        if (mainMissing && backupMissing) return new Snapshot(Map.of(), Map.of());
+        IOException mainError = null;
+        if (!mainMissing) {
+            try { return read(file); }
+            catch (UnsupportedVersion e) { throw e; }
+            catch (IOException e) { mainError = e; }
+        }
+        try {
+            var restored = read(backup());
+            recoveryPending = true;
+            System.getLogger(ReligionStore.class.getName()).log(System.Logger.Level.WARNING,
+                "NDO: recovered religion data from " + backup(), mainError);
+            return restored;
+        } catch (IOException e) {
+            var failure = new IOException("No valid religion data at " + file + " or " + backup(), e);
+            if (mainError != null) failure.addSuppressed(mainError);
+            throw failure;
+        }
+    }
+
+    private Snapshot read(Path source) throws IOException {
+        long size = Files.size(source);
+        if (size < 16 || size > MAX_BYTES) throw new IOException("Invalid religion file size: " + size);
+        byte[] bytes = Files.readAllBytes(source);
+        var crc = new CRC32C(); crc.update(bytes, 0, bytes.length - 8);
+        try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            if (in.readInt() != MAGIC) throw new IOException("Invalid religion data magic");
+            int version = in.readInt();
+            if (version > VERSION) throw new UnsupportedVersion(version);
+            if (version < 1) throw new IOException("Invalid religion data version: " + version);
+            var players = new HashMap<UUID, Player>();
+            int count = count(in);
+            for (int i = 0; i < count; i++) {
+                UUID id = uuid(in);
+                int faith = in.readInt();
+                String affiliation = in.readUTF();
+                Divinity god = affiliation.isEmpty() ? null : Divinity.valueOf(affiliation);
+                long tick = in.readLong();
+                long contribution = version >= 2 ? in.readLong() : -1;
+                var affinities = new EnumMap<Divinity, Integer>(Divinity.class);
+                for (var d : Divinity.values()) affinities.put(d, in.readInt());
+                if (players.put(id, new Player(faith, god, affinities, tick, contribution)) != null) throw new IOException("Duplicate player");
+            }
+            var villages = new HashMap<Village, VillageFaith>();
+            count = count(in);
+            for (int i = 0; i < count; i++) {
+                var key = new Village(in.readUTF(), in.readLong());
+                var patron = Divinity.valueOf(in.readUTF());
+                var founder = uuid(in);
+                var support = new EnumMap<Divinity, Integer>(Divinity.class);
+                if (version >= 2) for (var d : Divinity.values()) support.put(d, in.readInt());
+                else support.put(patron, 50);
+                var value = new VillageFaith(patron, founder, support);
+                if (villages.put(key, value) != null) throw new IOException("Duplicate village");
+            }
+            InfluenceArchive influence = version >= 3 ? readInfluence(in) : InfluenceArchive.empty();
+            if (in.readLong() != crc.getValue() || in.available() != 0) throw new IOException("Religion checksum or length mismatch");
+            return new Snapshot(players, villages, influence);
+        } catch (IllegalArgumentException ex) { throw new IOException("Invalid religion data", ex); }
+    }
+    private static Area area(DataInputStream in) throws IOException {
+        return new Area(in.readUTF(), in.readInt(), in.readInt());
+    }
+    private static void area(DataOutputStream out, Area a) throws IOException {
+        out.writeUTF(a.dimension()); out.writeInt(a.chunkX()); out.writeInt(a.chunkZ());
+    }
+    private static InfluenceArchive readInfluence(DataInputStream in) throws IOException {
+        long time = in.readLong();
+        var history = new HashMap<InfluenceArchive.Relationship, Category>();
+        for (int n = count(in); n > 0; n--) {
+            var key = new InfluenceArchive.Relationship(uuid(in), Divinity.valueOf(in.readUTF()));
+            if (history.put(key, Category.valueOf(in.readUTF())) != null) throw new IOException("Duplicate history");
+        }
+        var admissions = new HashMap<Area, List<Long>>();
+        for (int n = count(in); n > 0; n--) {
+            var key = area(in); int length = in.readInt();
+            if (length < 0 || length > 4) throw new IOException("Invalid admission count");
+            var times = new ArrayList<Long>();
+            for (int i = 0; i < length; i++) times.add(in.readLong());
+            if (admissions.put(key, times) != null) throw new IOException("Duplicate area");
+        }
+        var enabled = new HashSet<Area>();
+        for (int n = count(in); n > 0; n--) if (!enabled.add(area(in))) throw new IOException("Duplicate permission");
+        var incidents = new HashMap<UUID, InfluenceArchive.Incident>();
+        for (int n = count(in); n > 0; n--) {
+            UUID opportunity = uuid(in), manifestation = uuid(in), attempt = uuid(in);
+            var incident = new InfluenceArchive.Incident(opportunity, manifestation, attempt, Outcome.valueOf(in.readUTF()), in.readLong());
+            if (incidents.put(attempt, incident) != null) throw new IOException("Duplicate incident");
+        }
+        return new InfluenceArchive(time, history, admissions, enabled, incidents);
+    }
+    private static void writeInfluence(DataOutputStream out, InfluenceArchive a) throws IOException {
+        if (a.history().size() > LIMIT || a.admissions().size() > LIMIT || a.enabledAreas().size() > LIMIT || a.incidents().size() > LIMIT)
+            throw new IOException("Too many influence records");
+        out.writeLong(a.gameTime());
+        out.writeInt(a.history().size());
+        for (var entry : a.history().entrySet()) {
+            uuid(out, entry.getKey().player()); out.writeUTF(entry.getKey().divinity().name()); out.writeUTF(entry.getValue().name());
+        }
+        out.writeInt(a.admissions().size());
+        for (var entry : a.admissions().entrySet()) {
+            area(out, entry.getKey()); out.writeInt(entry.getValue().size());
+            for (long time : entry.getValue()) out.writeLong(time);
+        }
+        out.writeInt(a.enabledAreas().size());
+        for (var a2 : a.enabledAreas()) area(out, a2);
+        out.writeInt(a.incidents().size());
+        for (var incident : a.incidents().values()) {
+            uuid(out, incident.opportunity()); uuid(out, incident.manifestation()); uuid(out, incident.attempt());
+            out.writeUTF(incident.outcome().name()); out.writeLong(incident.tick());
+        }
+    }
+    private static int count(DataInputStream in) throws IOException {
+        int n = in.readInt();
+        if (n < 0 || n > LIMIT) throw new IOException("Invalid record count");
+        return n;
+    }
+    private static UUID uuid(DataInputStream in) throws IOException { return new UUID(in.readLong(), in.readLong()); }
+    private static void uuid(DataOutputStream out, UUID id) throws IOException { out.writeLong(id.getMostSignificantBits()); out.writeLong(id.getLeastSignificantBits()); }
+    public void save(Snapshot snapshot) throws IOException {
+        if (snapshot.players().size() > LIMIT || snapshot.villages().size() > LIMIT) throw new IOException("Too many records");
+        var buffer = new ByteArrayOutputStream();
+        try (var out = new DataOutputStream(buffer)) {
+            out.writeInt(MAGIC); out.writeInt(VERSION);
+            out.writeInt(snapshot.players().size());
+            for (var entry : snapshot.players().entrySet()) {
+                uuid(out, entry.getKey()); Player p = entry.getValue();
+                out.writeInt(p.faith()); out.writeUTF(p.affiliation() == null ? "" : p.affiliation().name());
+                out.writeLong(p.lastPrayer()); out.writeLong(p.lastContribution());
+                for (var d : Divinity.values()) out.writeInt(p.affinities().get(d));
+            }
+            out.writeInt(snapshot.villages().size());
+            for (var entry : snapshot.villages().entrySet()) {
+                out.writeUTF(entry.getKey().dimension()); out.writeLong(entry.getKey().origin());
+                out.writeUTF(entry.getValue().divinity().name()); uuid(out, entry.getValue().founder());
+                for (var d : Divinity.values()) out.writeInt(entry.getValue().support().get(d));
+            }
+            writeInfluence(out, snapshot.influence());
+            var crc = new CRC32C(); crc.update(buffer.toByteArray());
+            out.writeLong(crc.getValue());
+        }
+        byte[] data = buffer.toByteArray();
+        if (data.length > MAX_BYTES) throw new IOException("Religion data exceeds size limit");
+        Files.createDirectories(file.getParent());
+        Path temp = Files.createTempFile(file.getParent(), "nihil-", ".tmp");
+        try {
+            Files.write(temp, data);
+            try (var channel = FileChannel.open(temp, WRITE)) { channel.force(true); }
+            boolean mainValid = false;
+            if (!Files.notExists(file)) {
+                try { read(file); mainValid = true; }
+                catch (UnsupportedVersion e) { throw e; }
+                catch (IOException invalidMain) {
+                    // Never rotate an invalid main over the last good backup.
+                    try { read(backup()); }
+                    catch (IOException invalidBackup) {
+                        invalidMain.addSuppressed(invalidBackup);
+                        throw new IOException("Refusing to overwrite unrecoverable religion data", invalidMain);
+                    }
+                    preserveRejectedMain();
+                }
+            } else if (!Files.notExists(backup())) {
+                // A missing main with an invalid backup is also unrecoverable.
+                read(backup());
+            }
+            if (mainValid) atomicCopy(file, backup(), "nihil-backup-");
+            Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING);
+            recoveryPending = false;
+        } finally { Files.deleteIfExists(temp); }
+    }
+
+    private void preserveRejectedMain() throws IOException {
+        Path rejected = file.resolveSibling(file.getFileName() + ".rejected-" + UUID.randomUUID());
+        atomicCopy(file, rejected, "nihil-rejected-");
+    }
+
+    private void atomicCopy(Path source, Path destination, String prefix) throws IOException {
+        Path temp = Files.createTempFile(file.getParent(), prefix, ".tmp");
+        try {
+            Files.copy(source, temp, REPLACE_EXISTING);
+            try (var channel = FileChannel.open(temp, WRITE)) { channel.force(true); }
+            Files.move(temp, destination, ATOMIC_MOVE, REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(temp); }
+    }
+}

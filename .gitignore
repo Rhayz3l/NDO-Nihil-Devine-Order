@@ -1,0 +1,11 @@
+.gradle/
+build/
+run/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.directory
+logs/
+.audit-backup/
+release/*.jar
