@@ -149,5 +149,22 @@ class DivineInfluenceServiceTest {
         assertTrue(service.claim(o.id(), claim(o), DivineOpportunity.WINDOW).isEmpty());
         assertTrue(service.claim(o.id(), claim(o), DivineOpportunity.WINDOW).isEmpty());
     }
-
+    @Test void interruptedAttemptBecomesOneIncident() {
+        var o = select(open(player, Divinity.ELOAH, area, 0), crop);
+        assertEquals(State.SELECTED, service.find(o.id(), 0).orElseThrow().state());
+        var attempt = service.claim(o.id(), claim(o), 0).orElseThrow().attemptId();
+        service.start(o.id(), attempt, 0);
+        assertFalse(service.cancel(o.id()));
+        service.invalidatePlayer(player);
+        assertTrue(service.finish(o.id(), attempt, Outcome.APPLIED, 0).isEmpty());
+        assertEquals(List.of(attempt), service.incidents().stream().map(i -> i.attempt()).toList());
+        assertEquals(Outcome.UNCERTAIN, service.incidents().getFirst().outcome());
+    }
+    @Test void cancelledSelectionIsNeverReopened() {
+        var o = select(open(player, Divinity.ELOAH, area, 0), crop);
+        assertTrue(service.cancel(o.id())); assertFalse(service.cancel(o.id()));
+        assertTrue(service.find(o.id(), 0).isEmpty());
+        assertTrue(service.claim(o.id(), claim(o), 0).isEmpty());
+        assertTrue(service.incidents().isEmpty());
+    }
 }

@@ -1,5 +1,6 @@
 package dev.nihil.divineorder.application;
 
+import dev.nihil.divineorder.domain.ConsequenceArchive;
 import dev.nihil.divineorder.domain.Divinity;
 import dev.nihil.divineorder.domain.InfluenceArchive;
 import dev.nihil.divineorder.domain.Religion.*;
@@ -51,13 +52,17 @@ public final class ReligionService {
         var next = v.support(p.affiliation());
         update(id, p.contribute(tick)); villages.put(key, next); return true;
     }
-    public record Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence) {
+    public record Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence,
+                           ConsequenceArchive consequences) {
         public Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages) {
             this(players, villages, InfluenceArchive.empty());
         }
+        public Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence) {
+            this(players, villages, influence, ConsequenceArchive.empty());
+        }
         public Snapshot {
             players = Map.copyOf(players); villages = Map.copyOf(villages);
-            Objects.requireNonNull(influence);
+            Objects.requireNonNull(influence); Objects.requireNonNull(consequences);
         }
     }
     public Snapshot snapshot() { return new Snapshot(players, villages); }

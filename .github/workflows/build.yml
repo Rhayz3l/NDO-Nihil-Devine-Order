@@ -26,6 +26,17 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew build --stacktrace --console=plain 2>&1 | tee build.log
+      - name: Game tests
+        run: |
+          set -o pipefail
+          mkdir -p build/gametest && echo 'eula=true' > build/gametest/eula.txt
+          ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: nihil-divine-order
+          path: build/libs/*.jar
+          if-no-files-found: error
       - name: Publish log excerpt as a check run
         if: always()
         env:
@@ -34,9 +45,11 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          text = open('build.log', errors='replace').read() if os.path.exists('build.log') else 'no log'
-          body = {'name': 'build log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
-                  'output': {'title': 'Gradle output', 'summary': 'Tail of the Gradle log', 'text': '```\n' + text[-60000:] + '\n```'}}
-          subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
-                         input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          for name in ('build', 'gametest'):
+              if not os.path.exists(name + '.log'): continue
+              text = open(name + '.log', errors='replace').read()
+              body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
+                      'output': {'title': 'Gradle output', 'summary': 'Tail of the Gradle log', 'text': '```\n' + text[-60000:] + '\n```'}}
+              subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                             input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
           PY

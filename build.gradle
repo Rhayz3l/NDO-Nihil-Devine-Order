@@ -2,7 +2,7 @@ plugins {
     id 'fabric-loom' version '1.11.8'
 }
 group = 'dev.nihil.divineorder'
-version = '0.1.0'
+version = '0.2.0'
 base { archivesName = 'nihil-divine-order' }
 repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
 dependencies {
