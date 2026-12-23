@@ -26,7 +26,7 @@ A prayer that succeeds can move your patron to act once. The server looks near t
 | Eris | A cobweb is removed without drops | A zombie or husk that hunts you gets Weakness I for 3 seconds |
 | Aethon | A small amethyst bud on budding amethyst becomes a medium bud | A burning mob outside fire and lava is put out |
 
-Ptah's composter also needs a compostable item in your hotbar. Tyche's catch becomes available after one normal catch in the current server session, which proves that the fishing hook of the mod works.
+Ptah's composter also needs a compostable item in your hotbar. Tyche's catch is never offered when another mod has removed the call that NDO changes in the fishing hook.
 
 ### Blessings and curses
 
@@ -53,7 +53,29 @@ Reputation belongs to one player in one village. Consecrating and making offerin
 
 Divine influence is closed by default. An operator opens the current chunk with `/nihil influence allow` and closes it with `/nihil influence deny`. Ptah's repair and Tyche's catch need no open area. `/nihil influence status` explains what is allowed where you stand.
 
-NDO cannot know whether another mod protects the world. **When any mod other than Fabric API is installed, every manifestation is denied until a protection provider answers.** A provider is a class that implements `WorldProtection`, registered under the Fabric entrypoint `nihil:protection`. DENY, UNKNOWN and an exception all refuse the operation.
+#### Other mods
+
+Before each manifestation NDO asks every protection system of the server. **A protection system that NDO cannot ask denies every manifestation**, and so do an answer of DENY or UNKNOWN and a provider that fails. Mods that protect nothing, such as Sodium, Lithium or FerriteCore, do not count. An open chunk is still required in every case.
+
+NDO takes a mod for a protection system when it is a known claim mod, or when its ID, name or description speaks of claims, griefing or the protection of land. `/nihil influence status` and the server log list the systems that were found and those that do not answer. A mod that hides ores, such as AntiXray, stops only Tyche's reveal.
+
+A protection system can answer in two ways:
+
+- **Common Protection API** ([Patbox](https://github.com/Patbox/common-protection-api), optional). NDO uses it when it is installed. Flan is tested with it. GOML, Cadmus and ItsOurs also register with it. Changing a block needs the rights to break, place and interact there. Changing a creature needs the rights to interact with it and to hurt it.
+- **A provider for NDO**: a class that implements `WorldProtection`, registered under the Fabric entrypoint `nihil:protection`. It answers for its own mod, and for other mods only when `covers()` names them.
+
+Open Parties and Claims, YAWP, Factions and Leukocyte offer neither, so manifestations stay denied next to them until someone writes a provider. FTB Chunks registers with the API only through FTB XMod Compat.
+
+When NDO judges a mod wrongly, correct it in `config/nihil-protection.properties` and restart:
+
+```properties
+# Mods that protect the world although nothing about them says so
+protection=some_mod
+# Mods that sound like a protection but protect nothing
+generic=thornybushprotection,another_mod
+```
+
+A known claim mod cannot be declared generic. A file with a mistake denies every manifestation until it is corrected. **NDO cannot recognize a protection mod that never describes itself as one, so check the list of generic mods in the log once and add it under `protection` if needed.**
 
 `/nihil influence incidents` lists manifestations that ended as partial or uncertain, and `/nihil influence incidents acknowledge` closes them. At most 4 manifestations are admitted per altar chunk per minute.
 
@@ -63,7 +85,7 @@ The central definitions are in `domain/Divinity.java`. Eloah is male, blue, and 
 
 ## Build and verification
 
-Run `./gradlew build` and `./gradlew runGametest` with Java 21. The wrapper pins Gradle 8.14.4 and the build pins Loom 1.11.8. The remapped distributable is `build/libs/nihil-divine-order-0.2.0.jar`. The sources JAR is not a mod installation. The Game Test mod is separate and excluded from the release JAR. `./gradlew runProductionGametest` and `./gradlew runProductionClient` run the distributable on a production Fabric server and client. GitHub Actions runs all of them on each push and uploads the JAR.
+Run `./gradlew build` and `./gradlew runGametest` with Java 21. The wrapper pins Gradle 8.14.4 and the build pins Loom 1.11.8. The remapped distributable is `build/libs/nihil-divine-order-0.2.0.jar`. The sources JAR is not a mod installation. The Game Test mod is separate and excluded from the release JAR. `./gradlew runProductionGametest` and `./gradlew runProductionClient` run the distributable on a production Fabric server and client. `./gradlew runCompatibilityGametest` does the same next to Flan, the Common Protection API, Lithium and FerriteCore, `./gradlew runCompatibilityClient` next to Sodium, and `./gradlew runGametestWithoutFishingHook` without the fishing call that NDO needs. GitHub Actions runs all of them on each push and uploads the JAR. The other mods are only downloaded for these runs and are not part of the JAR.
 
 See `VERIFICATION.md` and `verification/` for results and limitations. The client can be exercised with `./gradlew runClient`.
 
@@ -71,7 +93,7 @@ See `VERIFICATION.md` and `verification/` for results and limitations. The clien
 
 - `domain` owns immutable validated values, transitions, rank rules and canonical definitions.
 - `application` owns world-session maps and coordinates atomic player and village transitions.
-- `persistence` owns the versioned binary format. Version 1 is read without losing existing affiliations, affinities or village founders. Existing village patrons start with 50 support. Version 2 includes contribution cooldowns and all support values. Version 3 adds the influence history, area windows, open areas and incidents. Version 4 adds marks, relations, reputation and events. Older versions load with these registers empty, and an unknown newer version blocks loading and saving instead of being overwritten. A world saved by 0.2.0 cannot be opened with 0.1.0. The file from before the first save is kept as `.bak` until the next save.
+- `persistence` owns the versioned binary format. Version 1 is read without losing existing affiliations, affinities or village founders. Existing village patrons start with 50 support. Version 2 includes contribution cooldowns and all support values. Version 3 adds the influence history, area windows, open areas and incidents. Version 4 adds marks, relations, reputation and events. Older versions load with these registers empty, and an unknown newer version blocks loading and saving instead of being overwritten. A world saved by 0.2.0 cannot be opened with 0.1.0. The last file written by an older version stays next to the new one as `nihil-religion.dat.v2`, or with the number of its format. To go back to 0.1.0, stop the server and put that file in place of `nihil-religion.dat`. Everything done with 0.2.0 in the religion data is then lost.
 - `platform` owns server lifecycle, commands, block interaction and bounded network messages. All mutations are performed on the owning server thread. Manifestations read at most 512 blocks and run 4 entity queries per tick, only in loaded chunks. Client requests can only open the view or change the requesting player's affiliation.
 - `client` owns the screen and key binding. The screen renders server snapshots and sends requests without deciding gameplay outcomes.
 

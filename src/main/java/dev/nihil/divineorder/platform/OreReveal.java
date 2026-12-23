@@ -31,6 +31,9 @@ final class OreReveal {
         var tag = new CompoundTag();
         tag.put("block_state", NbtUtils.writeBlockState(ore));
         tag.putBoolean("Glowing", true);
+        // The outline stands inside the ore, where there is no light, and would cover it with a black cube.
+        var light = new CompoundTag(); light.putInt("block", 15); light.putInt("sky", 15);
+        tag.put("brightness", light);
         var outline = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, world);
         outline.load(tag);
         outline.setPos(pos.getX(), pos.getY(), pos.getZ());

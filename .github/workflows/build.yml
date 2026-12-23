@@ -26,6 +26,7 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew build --stacktrace --console=plain 2>&1 | tee build.log
+          sha256sum build/libs/*[0-9].jar | tee -a build.log
       - name: Game tests
         run: |
           set -o pipefail
