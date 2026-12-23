@@ -8,7 +8,7 @@ import java.nio.file.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Ids, names and descriptions are copied from the fabric.mod.json files of real mods. */
+/** Almost all of these mods exist and describe themselves in this way. */
 class ModSurveyTest {
     @TempDir Path temp;
     private static final Mod SODIUM = new Mod("sodium", "Sodium", "Sodium is a powerful rendering engine for Minecraft which greatly improves frame rates and micro-stutter, while fixing many graphical issues", true);

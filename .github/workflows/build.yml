@@ -64,23 +64,6 @@ jobs:
           name: nihil-divine-order
           path: build/libs/*.jar
           if-no-files-found: error
-      - name: Publish files as check runs
-        if: always() && contains(github.event.head_commit.message, '[publish-files]')
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 - <<'PY'
-          import base64, glob, json, os, subprocess
-          for path in glob.glob('build/libs/*[0-9].jar') + glob.glob('build/*-client/screenshots/*.png'):
-              data = base64.b64encode(open(path, 'rb').read()).decode()
-              parts = [data[i:i + 60000] for i in range(0, len(data), 60000)]
-              name = os.path.basename(path) if path.endswith('.jar') else path.split('/')[1] + '-' + os.path.basename(path)
-              for n, part in enumerate(parts):
-                  body = {'name': f'file {name} {n + 1:02}/{len(parts):02}', 'head_sha': os.environ['GITHUB_SHA'],
-                          'status': 'completed', 'conclusion': 'neutral', 'output': {'title': 'Base64', 'summary': 'Base64 part', 'text': part}}
-                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
-                                 input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
-          PY
       - name: Publish log excerpt as a check run
         if: always()
         env:

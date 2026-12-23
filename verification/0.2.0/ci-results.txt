@@ -1,32 +1,84 @@
-== gametest (commit bd5a980)
-[19:24:46] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-- nihil 0.2.0
-- nihil_test 0.2.0
-[19:24:58] [Server thread/INFO] (NDO GameTest) Created consequence marker
-[19:24:59] [Server thread/INFO] (NDO GameTest) Created restart marker
-[19:25:02] [Server thread/INFO] (Minecraft) ========= 24 GAME TESTS COMPLETE IN 4.809 s ======================
-[19:25:02] [Server thread/INFO] (Minecraft) All 24 required tests passed :)
-BUILD SUCCESSFUL in 20s
-== restart (commit bd5a980)
-[19:25:06] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-- nihil 0.2.0
-- nihil_test 0.2.0
-[19:25:19] [Server thread/INFO] (NDO GameTest) Verified restored consequences
-[19:25:19] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
-[19:25:22] [Server thread/INFO] (NDO GameTest) Verified restored event
-[19:25:22] [Server thread/INFO] (Minecraft) ========= 24 GAME TESTS COMPLETE IN 4.652 s ======================
-[19:25:22] [Server thread/INFO] (Minecraft) All 24 required tests passed :)
-BUILD SUCCESSFUL in 18s
-== production (commit bd5a980)
-[19:25:32] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-- nihil 0.2.0
-- nihil_test 0.2.0
-[19:25:45] [Server thread/INFO]: ========= 24 GAME TESTS COMPLETE IN 4.605 s ======================
-[19:25:45] [Server thread/INFO]: All 24 required tests passed :)
-BUILD SUCCESSFUL in 23s
-== client (commit bd5a980)
-[19:25:54] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-- nihil 0.2.0
-- nihil_test 0.2.0
-[19:26:15] [Render thread/INFO]: Client smoke test passed
-BUILD SUCCESSFUL in 28s
+== build (commit b039e82)
+BUILD SUCCESSFUL in 48s
+12a8cde8a0ac5def4f2334288e62a6d1e37ac5937ba7d0bd215160165ecd6b77  build/libs/nihil-divine-order-0.2.0.jar
+== gametest (commit b039e82)
+[21:48:53] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- common-protection-api 1.0.0
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:49:15] [Server thread/INFO] (NDO GameTest) Verified the Common Protection API
+[21:49:17] [Server thread/INFO] (NDO GameTest) Created consequence marker
+[21:49:17] [Server thread/INFO] (NDO GameTest) Created restart marker
+[21:49:19] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
+[21:49:20] [Server thread/INFO] (Minecraft) ========= 29 GAME TESTS COMPLETE IN 8.742 s ======================
+[21:49:20] [Server thread/INFO] (Minecraft) All 29 required tests passed :)
+BUILD SUCCESSFUL in 32s
+== restart (commit b039e82)
+[21:49:25] [main/INFO] (FabricLoader/GameProvider) Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- common-protection-api 1.0.0
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:49:46] [Server thread/INFO] (NDO GameTest) Verified the Common Protection API
+[21:49:48] [Server thread/INFO] (NDO GameTest) Verified restored event
+[21:49:48] [Server thread/INFO] (NDO GameTest) Verified restored consequences
+[21:49:49] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
+[21:49:51] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
+[21:49:51] [Server thread/INFO] (Minecraft) ========= 29 GAME TESTS COMPLETE IN 8.514 s ======================
+[21:49:51] [Server thread/INFO] (Minecraft) All 29 required tests passed :)
+BUILD SUCCESSFUL in 29s
+== production (commit b039e82)
+[21:50:06] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:50:25] [Server thread/INFO]: Verified a start without the Common Protection API
+[21:50:29] [Server thread/INFO]: Verified an ordinary autosave after 5252 ticks
+[21:50:29] [Server thread/INFO]: Created consequence marker
+[21:50:29] [Server thread/INFO]: Created restart marker
+[21:50:31] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[21:50:31] [Server thread/INFO]: ========= 29 GAME TESTS COMPLETE IN 9.928 s ======================
+[21:50:31] [Server thread/INFO]: All 29 required tests passed :)
+BUILD SUCCESSFUL in 41s
+== compatibility (commit b039e82)
+[21:50:45] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- common-protection-api 1.0.0
+	- ferritecore 7.0.2-hotfix
+	- flan 1.21.1-1.11.0
+	- lithium 0.15.4+mc1.21.1
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:51:04] [Server thread/INFO]: Verified the Common Protection API
+[21:51:08] [Server thread/INFO]: Verified an ordinary autosave after 3309 ticks
+[21:51:08] [Server thread/INFO]: Created consequence marker
+[21:51:09] [Server thread/INFO]: Created restart marker
+[21:51:11] [Server thread/INFO]: Verified generic mods [common-protection-api, fabric-api, fabric-api-base, fabric-api-lookup-api-v1, fabric-biome-api-v1, fabric-block-api-v1, fabr
+[21:51:11] [Server thread/INFO]: Verified a real claim of Flan
+[21:51:12] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[21:51:12] [Server thread/INFO]: ========= 29 GAME TESTS COMPLETE IN 11.47 s ======================
+[21:51:12] [Server thread/INFO]: All 29 required tests passed :)
+BUILD SUCCESSFUL in 40s
+== no-fishing (commit b039e82)
+[21:51:25] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:51:44] [Server thread/INFO]: Verified a start without the Common Protection API
+[21:51:46] [Server thread/INFO]: Verified a start without the fishing injection point
+[21:51:48] [Server thread/INFO]: Verified an ordinary autosave after 5281 ticks
+[21:51:48] [Server thread/INFO]: Created consequence marker
+[21:51:48] [Server thread/INFO]: Created restart marker
+[21:51:50] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[21:51:51] [Server thread/INFO]: ========= 29 GAME TESTS COMPLETE IN 9.663 s ======================
+[21:51:51] [Server thread/INFO]: All 29 required tests passed :)
+BUILD SUCCESSFUL in 39s
+== client (commit b039e82)
+[21:52:07] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+[21:52:50] [Render thread/INFO]: Client smoke test passed with no other mod
+BUILD SUCCESSFUL in 59s
+== sodium-client (commit b039e82)
+[21:53:05] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
+	- nihil 0.2.0
+	- nihil_test 0.2.0
+	- sodium 0.6.13+mc1.21.1
+[21:53:46] [Render thread/INFO]: Client smoke test passed with sodium
+BUILD SUCCESSFUL in 55s
