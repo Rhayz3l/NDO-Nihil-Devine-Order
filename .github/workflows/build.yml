@@ -29,8 +29,12 @@ jobs:
       - name: Game tests
         run: |
           set -o pipefail
-          mkdir -p build/gametest && echo 'eula=true' > build/gametest/eula.txt
           ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
+          # The second run starts from the saved world and checks what survived the restart.
+          ./gradlew runGametest --console=plain 2>&1 | tee restart.log
+          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event'; do
+            grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
+          done
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
@@ -45,7 +49,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('build', 'gametest'):
+          for name in ('build', 'gametest', 'restart'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',

@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "nihil_test",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "NDO Game Tests",
   "environment": "server",
-  "entrypoints": { "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest"] },
+  "entrypoints": {
+    "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest"],
+    "nihil:protection": ["dev.nihil.divineorder.platform.TestProtection"]
+  },
   "depends": { "nihil": "*" }
 }

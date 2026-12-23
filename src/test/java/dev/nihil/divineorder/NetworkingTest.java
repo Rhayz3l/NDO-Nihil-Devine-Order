@@ -1,5 +1,7 @@
 package dev.nihil.divineorder;
 
+import dev.nihil.divineorder.domain.*;
+import dev.nihil.divineorder.platform.InfluenceNetworking.*;
 import dev.nihil.divineorder.platform.ReligionNetworking.*;
 import dev.nihil.divineorder.platform.RequestGate;
 import dev.nihil.divineorder.client.ScreenLayout;
@@ -40,6 +42,25 @@ class NetworkingTest {
         assertThrows(IllegalArgumentException.class, () -> new View(0, "", "INITIATE", List.of(1), null));
         assertThrows(IllegalArgumentException.class, () -> new View(0, "", "INITIATE", List.of(0,0,0,0,0,101), null));
         assertThrows(IllegalArgumentException.class, () -> new VillageInfo("ELOAH", List.of(-1,0,0,0,0,0)));
+    }
+    @Test void influenceViewValidationAndWireRoundTrip() {
+        var relation = new RelationInfo(new DivineRelations.Pair(Divinity.PTAH, Divinity.ERIS), -31);
+        var view = new InfluenceView(List.of(new MarkInfo(MarkType.CURSE_ERIS, 300), new MarkInfo(MarkType.BLESSING_PTAH, 60)), List.of(relation),
+            List.of(new EventInfo(new DivineEvent.Key(DivineEvent.Type.DISCORD, Divinity.PTAH, Divinity.ERIS), 120),
+                new EventInfo(new DivineEvent.Key(DivineEvent.Type.ASCENDANCY, Divinity.TET, null), 5)), OptionalInt.of(-42));
+        for (var sent : List.of(view, new InfluenceView(List.of(), List.of(), List.of(), OptionalInt.empty()))) {
+            var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY);
+            try {
+                InfluenceView.CODEC.encode(buf, sent);
+                assertEquals(sent, InfluenceView.CODEC.decode(buf)); assertEquals(0, buf.readableBytes());
+                buf.writeVarInt(1000);
+                assertThrows(IllegalArgumentException.class, () -> InfluenceView.CODEC.decode(buf));
+            } finally { buf.release(); }
+        }
+        assertThrows(IllegalArgumentException.class, () -> new MarkInfo(MarkType.CURSE_ERIS, -1));
+        assertThrows(IllegalArgumentException.class, () -> new RelationInfo(relation.pair(), 101));
+        assertThrows(IllegalArgumentException.class, () -> new InfluenceView(List.of(), List.of(relation, relation), List.of(), OptionalInt.empty()));
+        assertThrows(IllegalArgumentException.class, () -> new InfluenceView(List.of(), List.of(), List.of(), OptionalInt.of(101)));
     }
     @Test void repeatedRequestsAreLimitedPerPlayerAndResetOnDisconnect() {
         var gate = new RequestGate(); var a = UUID.randomUUID(); var b = UUID.randomUUID();
