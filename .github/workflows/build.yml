@@ -1,0 +1,42 @@
+name: build
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Build and unit tests
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace --console=plain 2>&1 | tee build.log
+      - name: Publish log excerpt as a check run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          text = open('build.log', errors='replace').read() if os.path.exists('build.log') else 'no log'
+          body = {'name': 'build log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
+                  'output': {'title': 'Gradle output', 'summary': 'Tail of the Gradle log', 'text': '```\n' + text[-60000:] + '\n```'}}
+          subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                         input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          PY
