@@ -398,7 +398,7 @@ public class InfluenceGameTest implements FabricGameTest {
             check(player.getMainHandItem().getDamageValue() == (blessed ? 1 : 2), type + " wore the tool by " + player.getMainHandItem().getDamageValue());
             scene.leave();
         }
-        helper.killAllEntitiesOfClass(ItemEntity.class, ExperienceOrb.class);
+        helper.killAllEntitiesOfClass(ItemEntity.class); helper.killAllEntitiesOfClass(ExperienceOrb.class);
         helper.succeed();
     }
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "event")
