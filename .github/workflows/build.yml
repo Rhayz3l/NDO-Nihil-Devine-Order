@@ -35,6 +35,13 @@ jobs:
           for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event'; do
             grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
           done
+      - name: Production server and client with the distributed JAR
+        run: |
+          set -o pipefail
+          ./gradlew runProductionGametest --console=plain 2>&1 | tee production.log
+          mkdir -p build/production-client && echo 'onboardAccessibility:false' > build/production-client/options.txt
+          timeout 300 ./gradlew runProductionClient --console=plain 2>&1 | tee client.log
+          grep -q 'Client smoke test passed' client.log
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
@@ -49,11 +56,28 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('build', 'gametest', 'restart'):
+          for name in ('build', 'gametest', 'restart', 'production', 'client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
                       'output': {'title': 'Gradle output', 'summary': 'Tail of the Gradle log', 'text': '```\n' + text[-60000:] + '\n```'}}
               subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
                              input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          PY
+      # For environments that cannot reach the artifact storage. Runs only when the commit message asks for it.
+      - name: Publish files as check runs
+        if: always() && contains(github.event.head_commit.message, '[publish-files]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, glob, json, os, subprocess
+          for path in glob.glob('build/libs/*[0-9].jar') + glob.glob('build/production-client/screenshots/*.png'):
+              data = base64.b64encode(open(path, 'rb').read()).decode()
+              parts = [data[i:i + 60000] for i in range(0, len(data), 60000)]
+              for n, part in enumerate(parts):
+                  body = {'name': f'file {os.path.basename(path)} {n + 1:02}/{len(parts):02}', 'head_sha': os.environ['GITHUB_SHA'],
+                          'status': 'completed', 'conclusion': 'neutral', 'output': {'title': 'Base64', 'summary': 'Base64 part', 'text': part}}
+                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                                 input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
           PY

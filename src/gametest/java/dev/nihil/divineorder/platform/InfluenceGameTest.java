@@ -217,7 +217,11 @@ public class InfluenceGameTest implements FabricGameTest {
     }
     /** Runs the real loot path, which the mixin observes. */
     private static void reelIn(Scene scene, FishingHook hook) throws ReflectiveOperationException {
-        var nibble = FishingHook.class.getDeclaredField("nibble"); nibble.setAccessible(true); nibble.setInt(hook, 20);
+        // One of these counters is the bite. Their names differ in the distributed JAR, and no other one affects the catch.
+        for (var field : FishingHook.class.getDeclaredFields()) {
+            if (field.getType() != int.class || java.lang.reflect.Modifier.isStatic(field.getModifiers()) || java.lang.reflect.Modifier.isFinal(field.getModifiers())) continue;
+            field.setAccessible(true); field.setInt(hook, 20);
+        }
         hook.retrieve(scene.player.getOffhandItem());
     }
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "tyche_fishing")

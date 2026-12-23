@@ -10,6 +10,7 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.20.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+    productionRuntimeMods 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
@@ -38,4 +39,31 @@ loom {
             runDir 'build/gametest'
         }
     }
+}
+
+// Runs the distributed JAR, not the development classes, on a real Fabric server and client.
+tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
+def gametestJar = tasks.register('gametestJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = gametestJar.flatMap { it.archiveFile }
+    classpath.from sourceSets.main.output
+    addNestedDependencies = false
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('gametest-libs')
+}
+tasks.register('runProductionGametest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+    installerVersion = '1.0.3'
+    mods.from remapGametestJar
+    jvmArgs.add '-Dfabric-api.gametest'
+    runDir = layout.buildDirectory.dir('production-server')
+}
+tasks.register('runProductionClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from remapGametestJar
+    jvmArgs.add '-Dnihil.client-smoke=true'
+    useXVFB = System.getenv('CI') != null
+    runDir = layout.buildDirectory.dir('production-client')
 }

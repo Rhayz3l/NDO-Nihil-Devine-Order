@@ -3,9 +3,10 @@
   "id": "nihil_test",
   "version": "0.2.0",
   "name": "NDO Game Tests",
-  "environment": "server",
+  "environment": "*",
   "entrypoints": {
     "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest"],
+    "client": ["dev.nihil.divineorder.client.ClientSmokeTest"],
     "nihil:protection": ["dev.nihil.divineorder.platform.TestProtection"]
   },
   "depends": { "nihil": "*" }
