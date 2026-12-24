@@ -87,8 +87,10 @@ jobs:
           for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
+              # The tail alone can miss the early results.
+              results = '\n'.join(line[:400] for line in text.splitlines() if 'Verified' in line)
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
-                      'output': {'title': 'Gradle output', 'summary': 'Tail of the Gradle log', 'text': '```\n' + text[-60000:] + '\n```'}}
+                      'output': {'title': 'Gradle output', 'summary': 'Results and tail of the Gradle log', 'text': '```\n' + (results[:12000] + '\n\n' + text[-45000:]).strip() + '\n```'}}
               subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
                              input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
           PY
