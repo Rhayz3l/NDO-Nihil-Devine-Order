@@ -94,7 +94,7 @@ public final class InfluenceProtection {
                     "brings a provider for NDO" + (asked ? "" : ", which nobody has checked in this version"), asked ? "" : ModSurvey.PROVIDERS_KEY);
             mods.add(new Found(mod, verdict));
         }
-        mods.sort(Comparator.comparing(found -> found.verdict().kind() != Kind.NON_PROTECTION));
+        mods.sort(Comparator.comparing((Found found) -> found.verdict().kind() != Kind.NON_PROTECTION).thenComparing(found -> found.mod().at()));
         var systems = new TreeMap<String, Kind>();
         for (var found : mods) if (found.verdict().kind() != Kind.NON_PROTECTION) systems.put(found.mod().id(), found.verdict().kind());
         var providers = new ArrayList<WorldProtection>(); var answered = new HashSet<String>();

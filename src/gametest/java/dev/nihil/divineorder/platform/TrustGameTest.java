@@ -185,7 +185,7 @@ public class TrustGameTest implements FabricGameTest {
             }
         });
         shows(server, "fabric-api@0.116.19+1.21.1 | installed by itself", "nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself",
-            "nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | brings a provider for NDO");
+            "nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | declared under providers for this version");
         if (loaded("flan")) shows(server, "flan@1.21.1-1.11.0 | installed by itself, holds 2 | protection | a checked provider decides | a known claim mod",
             "rtree-3i-lite-fabric@0.3.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted | verified in this version", "lingua_bib@1.21.1-1.0.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted",
             "lithium@0.15.4+mc1.21.1 | installed by itself", "nihil_stranger_library@1.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version");
