@@ -69,10 +69,12 @@ public class InfluenceGameTest implements FabricGameTest {
             return player.gameMode.useItemOn(player, helper.getLevel(), player.getItemInHand(hand), hand,
                 new BlockHitResult(Vec3.atCenterOf(target), Direction.UP, target, false));
         }
-        void pray() {
+        void pray() { pray(ALTAR); }
+        /** The prayer itself must succeed, whatever happens to the manifestation. */
+        void pray(BlockPos altar) {
             int faith = faith();
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.AMETHYST_SHARD));
-            use(ALTAR, InteractionHand.MAIN_HAND);
+            use(altar, InteractionHand.MAIN_HAND);
             check(faith() == faith + 10, "The prayer itself failed");
             check(player.getMainHandItem().getCount() == 1, "The prayer consumed the shard");
         }
@@ -252,7 +254,7 @@ public class InfluenceGameTest implements FabricGameTest {
         check(OreReveal.of(player.getUUID()) == null, "The reveal survived a change of patron");
         scene.leave(); helper.succeed();
     }
-    private static FishingHook cast(Scene scene) {
+    static FishingHook cast(Scene scene) {
         var hook = new FishingHook(scene.player, scene.helper.getLevel(), 0, 0);
         scene.helper.getLevel().addFreshEntity(hook);
         check(scene.player.fishing == hook, "The hook is not active");

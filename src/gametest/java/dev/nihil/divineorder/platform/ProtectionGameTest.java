@@ -32,7 +32,7 @@ public class ProtectionGameTest implements FabricGameTest {
     private static final BlockPos OTHER = new BlockPos(6, 1, 4);
     private static final WorldProtection OPEN = (player, level, pos, operation) -> Decision.ALLOW;
     private static boolean loaded(String mod) { return FabricLoader.getInstance().isModLoaded(mod); }
-    private static Setup installation(Map<String, Kind> systems, List<WorldProtection> providers, Set<String> answered) {
+    static Setup installation(Map<String, Kind> systems, List<WorldProtection> providers, Set<String> answered) {
         return new Setup(new TreeMap<>(systems), providers, answered, false, List.of());
     }
     /** What this server really has, without the provider that belongs to the tests. */
@@ -42,13 +42,13 @@ public class ProtectionGameTest implements FabricGameTest {
         var answered = new HashSet<>(real.answered()); answered.remove("nihil_test");
         return new Setup(systems, real.providers().stream().filter(p -> !(p instanceof TestProtection)).toList(), answered, real.commonApi(), real.generic());
     }
-    private static void within(Setup installed, Runnable test) {
+    static void within(Setup installed, Runnable test) {
         var real = InfluenceProtection.setup();
         InfluenceProtection.setup(installed);
         try { test.run(); } finally { InfluenceProtection.setup(real); }
     }
     /** One step every two ticks, because the prayers of one tick share a budget that must not decide the result. */
-    private static void inTurn(GameTestHelper helper, List<Runnable> steps) {
+    static void inTurn(GameTestHelper helper, List<Runnable> steps) {
         for (int i = 0; i < steps.size(); i++) helper.runAfterDelay(1 + 2L * i, steps.get(i));
         helper.runAfterDelay(1 + 2L * steps.size(), helper::succeed);
     }
