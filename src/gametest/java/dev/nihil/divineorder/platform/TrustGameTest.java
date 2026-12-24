@@ -83,6 +83,20 @@ public class TrustGameTest implements FabricGameTest {
         });
         inTurn(helper, steps);
     }
+    /**
+     * Reproduces two defects: a trusted mod vouches for what it holds. This library has code and a Java service, and there
+     * is a Lithium 99 that nobody has checked.
+     */
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "nested")
+    public void aTrustedModDoesNotVouchForWhatItHolds(GameTestHelper helper) {
+        if (!Stranger.EXPECTED) { helper.succeed(); return; }
+        for (var service : ServiceLoader.load(java.util.function.Supplier.class, Stranger.class.getClassLoader())) LOGGER.info("REPRODUCTION service {}: {}", service.getClass().getName(), service.get());
+        var installed = survey(PROVIDER + "non-protection=nihil_stranger@1.0.0");
+        for (var found : installed.mods()) if (!found.mod().id().startsWith("fabric") || found.mod().id().equals("fabric-sound-api-v1"))
+            LOGGER.info("REPRODUCTION loaded {}, inside {}", InfluenceProtection.explain(found), found.mod().container() == null ? "nothing" : found.mod().container().at());
+        LOGGER.info("REPRODUCTION systems {}", installed.systems());
+        inTurn(helper, List.of(clears(helper, "REPRODUCTION with only the container declared", false, installed)));
+    }
     /** The command answers the console too, with every version and every reason. */
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "status")
     public void theStatusNamesVersionsAndReasons(GameTestHelper helper) {

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "fabric-sound-api-v1",
+  "version": "1.0.23+6573ed8c19",
+  "name": "Fabric Sound API (v1)",
+  "description": "Has the id and the version of a real module of Fabric API, but not its content."
+}
