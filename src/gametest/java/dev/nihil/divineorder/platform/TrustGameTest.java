@@ -184,12 +184,13 @@ public class TrustGameTest implements FabricGameTest {
                 check(!words[2].equals("unknown") || words[3].equals("denied") && words[5].equals("once checked: non-protection=" + mod), "An unknown mod without its line: " + own);
             }
         });
-        shows(server, "fabric-api@0.116.19+1.21.1 | installed by itself", "nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself", "mixinextras@0.5.5 | inside fabricloader@0.20.1 | protects nothing | trusted | verified in this version",
+        shows(server, "fabric-api@0.116.19+1.21.1 | installed by itself", "nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself",
             "nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | brings a provider for NDO");
         if (loaded("flan")) shows(server, "flan@1.21.1-1.11.0 | installed by itself, holds 2 | protection | a checked provider decides | a known claim mod",
             "rtree-3i-lite-fabric@0.3.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted | verified in this version", "lingua_bib@1.21.1-1.0.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted",
             "lithium@0.15.4+mc1.21.1 | installed by itself", "nihil_stranger_library@1.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version");
-        if (!loader.isDevelopmentEnvironment()) shows(server, "fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged");
+        if (!loader.isDevelopmentEnvironment()) shows(server, "fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged",
+            "mixinextras@0.5.5 | inside fabricloader@0.20.1 | protects nothing | trusted | verified in this version");
         LOGGER.info("Verified the status of {} mods: {}", loadedMods().size(), String.join("\n", status(server)));
         helper.succeed();
     }
