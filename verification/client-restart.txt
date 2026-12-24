@@ -1,4 +1,0 @@
-[20:51:04] [Render thread/INFO] (Minecraft) Setting user: Player833
-[20:51:43] [Server thread/INFO] (Minecraft) Player833[local:E:a10659e4] logged in with entity id 63 at (-719.5, 75.51209317607592, 256.5)
-[20:52:15] [Server thread/INFO] (Minecraft) Saving worlds
-[20:52:16] [Server thread/INFO] (Minecraft) ThreadedAnvilChunkStorage: All dimensions are saved
