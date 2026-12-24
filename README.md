@@ -109,7 +109,7 @@ non-protection-despite-description=some_other_mod@2.1.0
 - To trust a mod in two versions, name both: `non-protection=trinkets@3.9.0,trinkets@3.10.0`.
 - A file with a mistake denies every manifestation until you correct it: an unknown or repeated key, an invalid ID or version, the same entry twice, a mod that is both a protection and none, a mod under both `providers` and one of the two `non-protection` keys, or a known claim mod under one of the two `non-protection` keys.
 - A known claim mod cannot be declared harmless at all. A mod that describes itself as a protection needs the last key. `non-protection` is not enough for it.
-- When several mods hold the same library, Fabric starts one copy, and the status names one of the mods that hold it. Your line is about the library, so it does not matter which.
+- When several mods hold the same library, Fabric starts one copy, and the status names one of the mods that hold it. Your line is about the library, so it does not matter which. Only for a module of Fabric API it does: if the status names another mod than Fabric API, the module needs a line.
 - Two loaded mods that claim the same ID both deny, and no line changes that. Remove one of them.
 - A line about a mod that is not installed, or installed in another version, changes nothing and causes a warning in the log.
 - The file is read once, when the game starts. There is no command to read it again. After an update of a mod or a change of the file, restart.

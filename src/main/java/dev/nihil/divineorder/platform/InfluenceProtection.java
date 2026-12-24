@@ -125,7 +125,7 @@ public final class InfluenceProtection {
         }
     }
     private static String at(ModContainer container) { return container.getMetadata().getId() + "@" + container.getMetadata().getVersion().getFriendlyString(); }
-    /** When several mods hold the same file, the loader names one of them. No verdict depends on which. */
+    /** When several mods hold the same file, the loader names one of them. Only a module of Fabric API depends on which, and never gains trust by it. */
     private static Mod describe(ModContainer container) {
         var mod = container.getMetadata();
         return new Mod(mod.getId(), mod.getVersion().getFriendlyString(), mod.getName(), mod.getDescription(), Set.copyOf(mod.getProvides()),

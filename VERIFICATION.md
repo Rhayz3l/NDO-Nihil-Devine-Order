@@ -173,6 +173,7 @@ SHA-256 `a77fa0dbd4fc462c205dd9f0fa9230cf16fbb490e127eaca9c276cee14fabebc`
 - Flan consulta un proprio evento, a cui altre mod possono collegarsi. Il loro codice gira allora dentro la risposta di Flan. Quelle mod devono comunque essere classificate.
 - La fiducia riguarda ID e versione dichiarati, non il contenuto del file. Un JAR modificato con la stessa versione passa per quello controllato. Solo per Fabric API è controllato anche il contenuto.
 - NDO giudica le mod che il Loader conosce. Una libreria copiata direttamente fra le classi di una mod non è una mod a sé: fa parte di quella mod, e chi la dichiara innocua risponde anche per lei.
+- Se un'altra mod contiene la stessa identica copia di un modulo di Fabric API, il Loader può indicare quella come contenitore. Il modulo allora nega finché non ha una riga. È un rifiuto in più, mai un permesso in più.
 - Una mod con librerie interne richiede una riga per ognuna. Una versione di Fabric API diversa da quella verificata ne richiede circa quaranta sul server e cinquanta sul client.
 - Un amministratore che dichiara innocua una mod di protezione sconosciuta a NDO la disattiva per NDO. Se la mod si descrive come protezione, serve una chiave apposita.
 - Ogni aggiornamento di una mod dichiarata richiede di aggiornare la riga e riavviare.
