@@ -4,18 +4,18 @@
 
 | Prova | Esito |
 | --- | --- |
-| Test JUnit | 60 su 60 |
-| GameTest in sviluppo, con Common Protection API | 38 su 38 |
-| GameTest dopo il riavvio dello stesso mondo | 38 su 38, dati ripristinati |
-| GameTest con il JAR su server di produzione, solo NDO e Fabric API | 38 su 38 |
-| GameTest con il JAR accanto a Flan 1.11.0, Common Protection API 1.0.0, Lithium 0.15.4 e FerriteCore 7.0.2 | 38 su 38 |
-| GameTest con il JAR accanto a una mod non classificata, senza configurazione | 38 su 38 |
-| GameTest con il JAR senza il punto di iniezione della pesca | 38 su 38 |
+| Test JUnit | 65 su 65 |
+| GameTest in sviluppo, con Common Protection API | 41 su 41 |
+| GameTest dopo il riavvio dello stesso mondo | 41 su 41, dati ripristinati |
+| GameTest con il JAR su server di produzione, solo NDO e Fabric API | 41 su 41 |
+| GameTest con il JAR accanto a Flan 1.11.0, Common Protection API 1.0.0, Lithium 0.15.4 e FerriteCore 7.0.2 | 41 su 41 |
+| GameTest con il JAR accanto a una mod non classificata, senza configurazione | 41 su 41 |
+| GameTest con il JAR senza il punto di iniezione della pesca | 41 su 41 |
 | Client di produzione con il JAR | superato |
 | Client di produzione con il JAR e Sodium 0.6.13 | superato |
 | `python3 verification/verify-jar.py` | superato |
 
-Le prove girano in GitHub Actions a ogni push. Il riepilogo dei log è in `verification/0.2.0/ci-results.txt`, le schermate nella stessa cartella. I test JUnit e il GameTest della 0.1.0 non sono stati modificati, salvo aggiunte in `NetworkingTest`. In `ModSurveyTest` la prova sulle mod che non dichiarano nulla ora si aspetta un rifiuto, perché la regola è cambiata.
+Le prove girano in GitHub Actions a ogni push. Il riepilogo dei log è in `verification/0.2.0/ci-results.txt`, le schermate nella stessa cartella. I test JUnit e il GameTest della 0.1.0 non sono stati modificati, salvo aggiunte in `NetworkingTest`. In `ModSurveyTest` la prova sulle mod che non dichiarano nulla ora si aspetta un rifiuto, perché la regola è cambiata. I server e i client di produzione usano il file distribuito di Fabric API, con i moduli al suo interno.
 
 ## Revisione di sicurezza
 
@@ -24,7 +24,7 @@ I primi sei difetti sono stati riprodotti dall'esecuzione 51550801331 sul commit
 | Difetto | Correzione |
 | --- | --- |
 | Una porta di rame cambiava anche con la metà superiore protetta | Servono i permessi su entrambe le metà |
-| Un provider lento veniva creduto, e poteva fermare il server a ogni posizione cercata | 100 ms per tick in totale, poi rifiuto senza altre domande |
+| Un provider lento veniva creduto, e poteva fermare il server a ogni posizione cercata | La risposta oltre 100 ms è rifiutata e per un minuto nessuno viene più interrogato. L'attesa già avvenuta non si può evitare. Vedere la sezione seguente |
 | Un giocatore in modalità avventura cambiava blocchi. Anche per lo spettatore mancava ogni controllo | Rifiutato |
 | La fortuna di pesca non ricontrollava il permesso alla cattura, fino a 10 secondi dopo | Ricontrollato alla cattura |
 | Tyche rivelava un minerale senza chiedere il permesso di lettura, previsto dal progetto | Servono lettura e rivelazione |
@@ -42,13 +42,34 @@ Le dodici manifestazioni sono state rilette nel codice dopo le correzioni, senza
 - Un rifiuto o un errore chiude l'opportunità. La preghiera resta valida e nessun'altra manifestazione la sostituisce.
 - Nessuna manifestazione cambia blocchi in modo temporaneo, quindi non c'è nulla da ripristinare nel mondo. Debolezza, permesso di pesca, contorno del minerale e prenotazione del composter scadono da soli.
 
+## Provider e versioni
+
+### Un provider può fermare il server?
+
+1. **Thread.** I provider sono chiamati sul thread principale del server, durante la ricerca e di nuovo subito prima dell'effetto.
+2. **Limite di 100 ms.** Non è un timeout. Il tempo è misurato quando la chiamata è già tornata. Serve solo a rifiutare la risposta e a non fare altre domande.
+3. **Un provider che non torna mai** ferma il server per sempre. Nessuna autorizzazione viene concessa, ma il server non risponde più.
+4. **Un esecutore separato non è sicuro.** Fuori dal thread del server la lettura di un blocco aspetta il thread del server. Se questo aspetta la risposta, la chiamata resta ferma fino alla scadenza. Così fa anche Lithium 0.15.4, letto nel codice. Le raccolte di Flan e della Common Protection API non sono fatte per più thread. Java inoltre non può fermare un thread che non collabora, quindi una chiamata abbandonata continuerebbe a leggere il mondo insieme al server.
+5. **Soluzione.** NDO chiama solo provider controllati in quella versione: Flan 1.21.1-1.11.0, letto fino all'ultima chiamata, oppure quelli elencati dall'amministratore sotto `providers`. Gli altri non vengono né creati né chiamati, e ciò che proteggono resta negato.
+
+Quando un provider controllato risponde comunque in ritardo, NDO rifiuta e per un minuto non interroga nessuno. Un provider diventato lento costa così un'attesa al minuto, non una a ogni preghiera.
+
+### Fiducia per versione
+
+ID e versione devono corrispondere esattamente. Dopo un aggiornamento la mod torna sconosciuta. Una versione illeggibile non è mai accettata. Le regole e gli esempi sono nel README, "Other mods". Fa eccezione la libreria annidata che non avvia codice: NDO rilegge il suo `fabric.mod.json` a ogni avvio, quindi la prova non dipende dalla versione.
+
 ## Copertura
+
+- **Versioni**: per ognuna delle mod verificate, cinque versioni diverse da quella controllata sono rifiutate. Sul server reale sono provati provider non controllato, provider controllato in un'altra versione, mod dichiarata in un'altra versione e versione corretta.
+- **Provider che non risponde**: un provider che aspetta fino a 20 secondi, registrato nella Common Protection API da una mod non controllata, non viene mai chiamato. Sul server senza configurazione il provider delle prove non viene nemmeno creato.
+- **Provider lento**: uno che risponde ALLOW dopo 1,5 secondi ferma il server per quel tempo, viene rifiutato e non è più interrogato. Nei server di produzione è attesa anche la fine del minuto, dopo la quale torna a rispondere.
+- **Comando di stato**: eseguito dalla console, mostra versione e motivo di ogni mod, il file rifiutato e la riga pronta da copiare.
 
 - **Manifestazioni**: ognuna delle dodici è eseguita con una preghiera reale sull'altare e ne è verificato l'effetto sul mondo. Per Ptah sono verificati consumo singolo, maturazione, scadenza, cambio di patrono e rifiuto. Per Eris zombie e husk sono provati separatamente. Per Tyche la pesca passa dal tiro di loot reale.
 - **Altre mod**: le mod verificate o dichiarate dall'amministratore non bloccano nulla. Una mod sconosciuta blocca tutto, anche accanto a una protezione che risponde. Una mod di protezione senza risposta blocca blocchi, creature e attrezzi. Un provider vale solo per la propria mod e per quelle che dichiara. Risposta sconosciuta, risposta assente, risposta in ritardo, eccezione, errore di collegamento e stack esaurito negano. Con la Common Protection API sono provati terreno libero, terreno reclamato, animale reclamato, provider che fallisce e provider ritirato.
 - **Flan reale**: un claim creato con il comando di Flan protegge il blocco e l'animale al suo interno, mentre la manifestazione sceglie il bersaglio vicino fuori dal claim. Eliminato il claim, il blocco torna disponibile. Senza la Common Protection API tutto è negato.
 - **Mod non classificata**: un JAR minimo che non dichiara nulla, con una libreria al suo interno, è installato davvero. Senza configurazione nega blocchi, creature e attrezzi. Con la riga `non-protection` smette di bloccare. La libreria non richiede una riga.
-- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione del territorio e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, ID non validi, una mod in entrambe le liste o testo illeggibile: rifiutato per intero.
+- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione del territorio e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, intervalli, versioni mancanti, ID non validi, una mod dichiarata insieme protezione e innocua o testo illeggibile: rifiutato per intero.
 - **Momento del controllo**: un provider che autorizza solo la prima volta permette la scelta ma non l'effetto, per colture, rame, ragnatele, ametista, animali, attrezzi e minerali. Per la pesca il rifiuto è provato alla cattura.
 - **Confini**: altare sull'ultimo blocco di un chunk, con bersagli dentro e fuori. Provate tutte le combinazioni di aree aperte e chiuse, la stessa area aperta in un'altra dimensione e il bordo del mondo, per blocchi e creature.
 - **Client**: in un mondo reale il client riceve il contorno del minerale rivelato, lo mostra nella posizione giusta e lo toglie quando il blocco viene scavato. La prova ha scoperto che il minerale appariva nero, difetto corretto.
@@ -61,8 +82,8 @@ Le dodici manifestazioni sono state rilette nel codice dopo le correzioni, senza
 
 ## JAR
 
-`release/nihil-divine-order-0.2.0.jar`, 244.893 byte
-SHA-256 `2fb8b43144885ce5df3479eb581b89d10e5c9668b93bf7d6f837d0554919bac3`
+`release/nihil-divine-order-0.2.0.jar`, 254.258 byte
+SHA-256 `b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4`
 
 ## Limiti
 
@@ -84,7 +105,7 @@ SHA-256 `2fb8b43144885ce5df3479eb581b89d10e5c9668b93bf7d6f837d0554919bac3`
 - **Tempi in aree molto dense** su un server vero. I limiti di lavoro per tick sono provati, i millisecondi no.
 - **GOML, Cadmus e ItsOurs**: registrano un provider nella Common Protection API secondo il loro codice, ma non sono stati avviati con NDO. Vale lo stesso per FTB Chunks con FTB XMod Compat.
 - **AntiXray**: classificata dal codice sorgente, provata solo con una simulazione.
-- **Un provider che non risponde mai**: NDO non può interromperlo, perché il mondo appartiene al thread del server. Nessuna autorizzazione viene concessa, ma il server resta fermo. Non è provabile in automatico senza bloccare la prova stessa.
+- **Un provider controllato che non torna mai**: il server resta fermo. È dedotto dal codice e non provato, perché bloccherebbe la prova stessa.
 - **Arresto forzato fra il salvataggio NDO e quello del mondo**: il comportamento è dedotto dall'ordine dei salvataggi nel codice, non provato.
 - **Schede grafiche reali**: i client di prova usano uno schermo virtuale.
 
@@ -93,13 +114,17 @@ SHA-256 `2fb8b43144885ce5df3479eb581b89d10e5c9668b93bf7d6f837d0554919bac3`
 - Le aree sono chiuse per impostazione predefinita e si aprono un chunk alla volta con `/nihil influence allow`. È la regola del documento di progetto.
 - Open Parties and Claims, YAWP, Factions e Leukocyte non offrono la Common Protection API. Accanto a loro le manifestazioni restano negate finché qualcuno non scrive un provider.
 - Ogni mod fuori dall'elenco verificato richiede una riga di configurazione, anche nel mondo locale e anche per le mod solo client. È il prezzo di UNKNOWN = DENY.
-- La fiducia riguarda l'ID, non la versione. Un amministratore che dichiara innocua una mod di protezione sconosciuta a NDO la disattiva per NDO.
+- NDO non può interrompere un provider. Chi ne elenca uno sotto `providers` garantisce che risponda senza aspettare. Se sbaglia, il server può fermarsi.
+- Flan consulta un proprio evento, a cui altre mod possono collegarsi. Il loro codice gira allora dentro la risposta di Flan. Quelle mod devono comunque essere classificate.
+- La fiducia riguarda ID e versione dichiarati, non il contenuto del file. Un JAR modificato con la stessa versione passa per quello controllato.
+- Un amministratore che dichiara innocua una mod di protezione sconosciuta a NDO la disattiva per NDO. Se la mod si descrive come protezione, serve una chiave apposita.
+- Ogni aggiornamento di una mod dichiarata richiede di aggiornare la riga e riavviare.
 - NDO vede le mod, non i datapack.
 - Rimuovere una ragnatela o cambiare un blocco ha le normali conseguenze di Minecraft sui vicini, come la sabbia che cade, senza chiedere altri permessi.
 - Benedizioni, maledizioni ed eventi agiscono solo sui giocatori e non dipendono dalle aree aperte.
 - Mondo, inventari e dati NDO sono salvati separatamente. Un arresto fra i salvataggi può farli divergere. Nessuna garanzia exactly-once.
 - Un mondo salvato con la 0.2.0 non si apre con la 0.1.0, se non rimettendo il file conservato e perdendo i dati religiosi successivi.
-- Aethon non ha un principio definito, come nel documento di progetto.
+- La definizione del principio di Aethon è in attesa dell'autore. Le manifestazioni implementate restano invariate.
 
 ---
 
