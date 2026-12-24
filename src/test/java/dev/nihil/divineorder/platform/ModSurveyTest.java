@@ -14,10 +14,11 @@ class ModSurveyTest {
     private static final Set<String> TRUSTED = new TreeSet<>(ModSurvey.VERIFIED);
     static { TRUSTED.addAll(FabricApi.FILES.keySet()); }
     private static String version(String entry) { return entry.substring(ModSurvey.id(entry).length() + 1); }
-    /** In the version and with the content that NDO verified, if there are any. */
+    /** In the version and with the content that NDO verified, if there are any. A module of Fabric API then also comes from it, as the loader finds it. */
     private static Mod mod(String id, String name, String description) {
         var at = TRUSTED.stream().filter(entry -> ModSurvey.id(entry).equals(id)).findFirst().orElse(id + "@1.2.3");
-        return new Mod(id, version(at), name, description, Set.of(), null, FabricApi.FILES.getOrDefault(at, ""));
+        var container = FabricApi.FILES.containsKey(at) && !at.equals(FabricApi.FILE) ? FabricApi.FILE : null;
+        return new Mod(id, version(at), name, description, Set.of(), container, FabricApi.FILES.getOrDefault(at, ""));
     }
     private static Mod trusted(String at) { return mod(ModSurvey.id(at), "", ""); }
     private static Mod in(String version, Mod mod) { return new Mod(mod.id(), version, mod.name(), mod.description(), mod.provides(), mod.container(), mod.content()); }
@@ -205,7 +206,11 @@ class ModSurveyTest {
             var known = inside(BUNDLE, trusted(entry)); var other = in("99", known);
             assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version " + known.version(), "non-protection"), verdict(box, other, BUNDLE), entry);
             assertEquals(Kind.NON_PROTECTION, verdict(harmless(BUNDLE.at(), other.at()), other, BUNDLE).kind(), entry);
-            if (!known.id().equals(FABRIC_API.id())) assertEquals(Kind.NON_PROTECTION, verdict(box, known, BUNDLE, FABRIC_API).kind(), entry);
+            // A verified name in the right version needs no line, wherever it is packed. A module of Fabric API does:
+            // held by another mod it is not the module of the verified file, even with its content.
+            if (!known.id().equals(FABRIC_API.id()))
+                assertEquals(FabricApi.FILES.containsKey(known.at()) ? Kind.UNKNOWN : Kind.NON_PROTECTION,
+                    verdict(box, known, BUNDLE, FABRIC_API).kind(), entry);
         }
         assertEquals("lithium@99", inside(BUNDLE, in("99", mod("lithium", "Lithium", ""))).at());
     }
@@ -242,12 +247,25 @@ class ModSurveyTest {
             assertEquals(Kind.NON_PROTECTION, kind(changed(file), harmless(entry)), entry);
             if (file.id().equals(FABRIC_API.id())) continue;
             var missing = new Verdict(Kind.UNKNOWN, "the verified Fabric API that holds it is not installed", "non-protection");
-            assertEquals(missing, verdict(Decisions.NONE, inside(BUNDLE, file), BUNDLE), entry);
+            var provenance = new Verdict(Kind.UNKNOWN, "it does not come from the verified Fabric API", "non-protection");
+            assertEquals(provenance, verdict(Decisions.NONE, inside(BUNDLE, file), BUNDLE), entry);
             // A Fabric API that only calls itself so holds no verified module, even when the owner accepts it.
             assertEquals(missing, verdict(harmless(FABRIC_API.at()), inside(FABRIC_API, file), changed(FABRIC_API)), entry);
             var newer = in("0.116.20+1.21.1", FABRIC_API);
-            assertEquals(missing, verdict(harmless(newer.at()), inside(newer, file), newer), entry);
+            assertEquals(provenance, verdict(harmless(newer.at()), inside(newer, file), newer), entry);
+            // The same verified file held by another mod, or installed by itself, is not the module of that file.
+            // The verified Fabric API is installed here, and no second copy of the module is loaded.
+            var stray = inside(BUNDLE, file);
+            assertEquals(provenance, verdict(Decisions.NONE, stray, BUNDLE, FABRIC_API), entry);
+            var standalone = new Mod(file.id(), file.version(), file.name(), file.description(), file.provides(), null, file.content());
+            assertEquals(provenance, verdict(Decisions.NONE, standalone, FABRIC_API), entry);
+            // A line of the owner for this version still decides it.
+            assertEquals(new Verdict(Kind.NON_PROTECTION, "declared under non-protection for this version"),
+                verdict(harmless(entry), stray, BUNDLE, FABRIC_API), entry);
         }
+        // Nor is the file itself trusted when another mod holds it.
+        assertEquals(new Verdict(Kind.UNKNOWN, "it does not come from the verified Fabric API", "non-protection"),
+            verdict(Decisions.NONE, inside(BUNDLE, FABRIC_API), BUNDLE), FABRIC_API.at());
         // The name and the place alone earn nothing.
         assertEquals("nobody has classified it", judge(inside(FABRIC_API, mod("fabric-new-api-v1", "Fabric New API", "")), Decisions.NONE).reason());
         assertEquals("nobody has classified it", judge(inside(FABRIC_API, LIBRARY), Decisions.NONE).reason());

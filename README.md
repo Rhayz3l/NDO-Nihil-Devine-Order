@@ -81,7 +81,7 @@ NDO acts only when every loaded mod is accounted for. **A mod that NDO does not 
 
 AntiXray 1.4.8 hides ores, so it stops only Tyche's reveal.
 
-**Fabric API is the only exception for a group of mods, and it is a narrow one.** Its modules need no line when all of this is true: the ID and the version are in the list, the SHA-256 of the loaded file is the one of the module in the distributed Fabric API, and that Fabric API itself is installed. Nothing is trusted for being inside Fabric API or for having the name of a module. In another version of Fabric API every module needs its line, like any other mod.
+**Fabric API is the only exception for a group of mods, and it is a narrow one.** Its modules need no line when all of this is true: the ID and the version are in the list, the SHA-256 of the loaded file is the one of the module in the distributed Fabric API, that Fabric API itself is installed as the distributed file, and it is the mod that holds the module. A copy of a module file held by another mod, or installed by itself, is not trusted for its content: it is unknown until you name that version. Nothing is trusted for being inside Fabric API or for having the name of a module. In another version of Fabric API every module needs its line, like any other mod.
 
 **To classify your mods**, start the server once and run `/nihil influence status`, or read the lines of NDO in the log. The command also works in the console, which is better for a long list, because the chat keeps only 100 lines. It shows every loaded mod on a line of its own, the trusted ones first:
 

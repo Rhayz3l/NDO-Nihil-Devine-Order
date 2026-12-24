@@ -9,12 +9,13 @@ import java.util.*;
 
 /**
  * The one distributed file of Fabric API that NDO verified, and the modules inside it. These modules need no line of the
- * owner, but only as the files that were verified: the id, the version and the content must all be right, and the
- * verified Fabric API must be installed. A mod is not trusted for being packed inside Fabric API or for its name.
+ * owner, but only as the files that were verified and only from that file: the id, the version and the content must all
+ * be right, the verified Fabric API must be installed, and it must be the mod that holds the module. A mod is not trusted
+ * for being packed inside Fabric API or for its name, and a copy of a module held by another mod is not its module.
  */
 final class FabricApi {
     private FabricApi() {}
-    private static final String FILE = "fabric-api@0.116.19+1.21.1";
+    static final String FILE = "fabric-api@0.116.19+1.21.1";
     /** Each file as "id@version" with its SHA-256. A unit test compares the list with the file that people download. */
     static final Map<String, String> FILES = files("""
         fabric-api@0.116.19+1.21.1 45eaea339da225d036151f1781566fd57359679f565e4677e040e448617db86d
@@ -74,8 +75,16 @@ final class FabricApi {
         return Collections.unmodifiableMap(files);
     }
     static boolean unchanged(Mod mod) { return mod.content().equals(FILES.get(mod.at())); }
-    /** Whether this is the distributed file itself. Without it no module comes from there. */
-    static boolean distributed(Mod mod) { return mod.at().equals(FILE) && unchanged(mod); }
+    /** Whether this is the distributed file itself, installed by itself. Without it no module comes from there. */
+    static boolean distributed(Mod mod) { return mod.at().equals(FILE) && mod.container() == null && unchanged(mod); }
+    /**
+     * Whether this mod comes from where the verified file has it: the file itself installed by itself, and each of its
+     * modules held by that file. The name of the container alone proves nothing; {@link #distributed(Mod)} checks the
+     * file that stands behind the name wherever the verdict depends on it.
+     */
+    static boolean expectedOrigin(Mod mod) {
+        return mod.at().equals(FILE) ? mod.container() == null : FILE.equals(mod.container());
+    }
     /**
      * The SHA-256 of the file that the game uses. A nested file is unpacked first, and Fabric Loader keeps an earlier
      * copy of the same size, so the entry inside the outer file would not prove what runs.

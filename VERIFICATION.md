@@ -75,7 +75,7 @@ Sono stati riprodotti nel gioco sul codice precedente (`a14a22f`), con i soli te
 - **`fabric.mod.json` non è una prova** in favore di una mod. Può solo farla riconoscere come protezione.
 - **Nessun provider risponde per una mod sconosciuta.** Prima un provider poteva coprirla. Ora può parlare solo per una protezione riconosciuta.
 - **Due mod che rivendicano lo stesso ID**, anche attraverso `provides`, sono entrambe sconosciute e nessuna riga può cambiarlo.
-- **Fabric API** è l'unica eccezione. Per i suoi 49 moduli servono insieme ID, versione, SHA-256 del file caricato e la presenza del file distribuito di Fabric API 0.116.19+1.21.1, anch'esso controllato con SHA-256. Un test confronta l'elenco con i file scaricati da Fabric e da Modrinth, che sono identici. Lo SHA-256 del file esterno è quello pubblicato da Fabric.
+- **Fabric API** è l'unica eccezione. Per i suoi 49 moduli servono insieme ID, versione, SHA-256 del file caricato, la presenza del file distribuito di Fabric API 0.116.19+1.21.1, anch'esso controllato con SHA-256, e la provenienza: il modulo deve essere tenuto da quel file. Una copia dello stesso file di un modulo tenuta da un'altra mod, o installata da sola, non è il modulo di quel Fabric API ed è sconosciuta finché l'amministratore non nomina quella versione. Un test confronta l'elenco con i file scaricati da Fabric e da Modrinth, che sono identici. Lo SHA-256 del file esterno è quello pubblicato da Fabric.
 - **Una mod sotto `providers` è una protezione.** La stessa mod sotto una chiave `non-protection` rende il file non valido. Prima la riga innocua vinceva, anche se il provider non si registrava mai.
 - **Il Loader non nasconde nulla.** Secondo il codice di Fabric Loader 0.20.1, un JAR annidato senza `fabric.mod.json` non viene caricato e tutti gli altri compaiono nell'elenco che NDO legge. Se più mod contengono la stessa libreria ne parte una sola copia, giudicata una volta.
 
@@ -91,7 +91,7 @@ Sono stati riprodotti nel gioco sul codice precedente (`a14a22f`), con i soli te
 | 6. Lithium 99 in un contenitore autorizzato | Stesso test, sul server dove Lithium 99.0.0 è annidato |
 | 7. ID duplicato o in conflitto | Nel gioco: due file annidati con lo stesso ID, il Loader ne carica uno e NDO giudica quello. In `ModSurveyTest`: due mod con lo stesso ID o con `provides` in conflitto |
 | 8. Moduli verificati di Fabric API | `TrustGameTest.onlyTheRealModulesOfFabricApiNeedNoLine`: 38 file sul server. Sul client tutti e 50 |
-| 9. Modulo non verificato | Un falso `fabric-sound-api-v1` con ID e versione giusti nega. In sviluppo negano anche i moduli veri, perché Loom ne riscrive i file. `FabricApiTest` sostituisce il contenuto di un modulo vero |
+| 9. Modulo non verificato | Un falso `fabric-sound-api-v1` con ID e versione giusti nega. In sviluppo negano anche i moduli veri, perché Loom ne riscrive i file. `FabricApiTest` sostituisce il contenuto di un modulo vero. `ModSurveyTest` prova anche lo stesso file verificato tenuto da un'altra mod o installato da solo: senza provenienza da Fabric API nega |
 | 10. Elenco completo nel comando di stato | `TrustGameTest.theStatusShowsEveryLoadedMod` confronta il comando con l'elenco del Loader |
 
 ### Test esistenti cambiati

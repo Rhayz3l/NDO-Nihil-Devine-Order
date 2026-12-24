@@ -32,7 +32,8 @@ final class ModSurvey {
     /**
      * One loaded mod.
      * @param provides other ids that it claims to stand for
-     * @param container the mod whose file holds this one, as "id@version", or null. Only for the owner to find it
+     * @param container the mod whose file holds this one, as "id@version", or null. Shown to the owner, and the origin
+     *     that the exception for the modules of Fabric API requires; it never vouches for this mod by itself
      * @param content SHA-256 of its file, or nothing. Read only for the files that {@link FabricApi} lists
      */
     record Mod(String id, String version, String name, String description, Set<String> provides, String container, String content) {
@@ -95,7 +96,7 @@ final class ModSurvey {
 
     /**
      * Judges every loaded mod by itself. Together they matter in two ways only: no two may claim the same id, and the
-     * modules of Fabric API need the Fabric API that was verified.
+     * modules of Fabric API need the Fabric API that was verified, and must come from it.
      */
     static List<Found> judge(List<Mod> mods, Decisions decisions) {
         var claims = new HashMap<String, Integer>();
@@ -116,7 +117,7 @@ final class ModSurvey {
         boolean described = !mod.id().equals(COMMON_API) && describesProtection(mod);
         if (mod.readable()) {
             if (VERIFIED.contains(mod.at())) return new Verdict(Kind.NON_PROTECTION, "verified in this version");
-            if (file && fabricApi && FabricApi.unchanged(mod)) return new Verdict(Kind.NON_PROTECTION, "verified in this version, file unchanged");
+            if (file && fabricApi && FabricApi.expectedOrigin(mod) && FabricApi.unchanged(mod)) return new Verdict(Kind.NON_PROTECTION, "verified in this version, file unchanged");
             if (decisions.despiteDescription().contains(mod.at())) return new Verdict(Kind.NON_PROTECTION, "declared under " + OVERRULE_KEY + " for this version");
             if (!described && declared.contains(mod.version())) return new Verdict(Kind.NON_PROTECTION, "declared under " + HARMLESS_KEY + " for this version");
             if (ORE_HIDING.contains(mod.at())) return new Verdict(Kind.HIDDEN_ORES, "verified in this version");
@@ -128,8 +129,9 @@ final class ModSurvey {
         if (!mod.readable()) return new Verdict(Kind.UNKNOWN, "its version cannot be read");
         // Whoever answers questions about protection is one. It denies until it really answers.
         if (mayAsk(mod, decisions)) return new Verdict(Kind.PROTECTION, "declared under " + PROVIDERS_KEY + " for this version");
-        if (file) return new Verdict(Kind.UNKNOWN, FabricApi.unchanged(mod) ? "the verified Fabric API that holds it is not installed"
-            : "its file is not the verified one of Fabric API", HARMLESS_KEY);
+        if (file) return new Verdict(Kind.UNKNOWN, !FabricApi.unchanged(mod) ? "its file is not the verified one of Fabric API"
+            : !FabricApi.expectedOrigin(mod) ? "it does not come from the verified Fabric API"
+            : "the verified Fabric API that holds it is not installed", HARMLESS_KEY);
         var other = new TreeSet<>(declared); other.addAll(overruled);
         for (var list : List.of(VERIFIED, FabricApi.FILES.keySet(), ORE_HIDING, PROVIDERS, decisions.providers())) other.addAll(versions(mod.id(), list));
         return new Verdict(Kind.UNKNOWN, other.isEmpty() ? "nobody has classified it" : "classified only for version " + String.join(", ", other), HARMLESS_KEY);
