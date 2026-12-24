@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.*;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import static dev.nihil.divineorder.platform.InfluenceGameTest.*;
 
 /** Manifestations next to other mods: harmless ones, claim mods that answer or do not, and mods that nobody has classified. */
@@ -33,14 +35,15 @@ public class ProtectionGameTest implements FabricGameTest {
     private static final WorldProtection OPEN = (player, level, pos, operation) -> Decision.ALLOW;
     private static boolean loaded(String mod) { return FabricLoader.getInstance().isModLoaded(mod); }
     static Setup installation(Map<String, Kind> systems, List<WorldProtection> providers, Set<String> answered) {
-        return new Setup(new TreeMap<>(systems), providers, answered, false, List.of());
+        return new Setup(new TreeMap<>(systems), providers, answered, false, Set.of(), List.of());
     }
     /** What this server really has, without the provider that belongs to the tests. */
     static Setup withoutTestProvider() {
         var real = InfluenceProtection.setup();
         var systems = new TreeMap<>(real.systems()); systems.remove("nihil_test");
         var answered = new HashSet<>(real.answered()); answered.remove("nihil_test");
-        return new Setup(systems, real.providers().stream().filter(p -> !(p instanceof TestProtection)).toList(), answered, real.commonApi(), real.trusted());
+        return new Setup(systems, real.providers().stream().filter(p -> !(p instanceof TestProtection)).toList(), answered, real.commonApi(), real.askable(),
+            real.mods().stream().filter(found -> !found.mod().id().equals("nihil_test")).toList());
     }
     static void within(Setup installed, Runnable test) {
         var real = InfluenceProtection.setup();
@@ -53,7 +56,7 @@ public class ProtectionGameTest implements FabricGameTest {
         helper.runAfterDelay(1 + 2L * steps.size(), helper::succeed);
     }
     /** Eris clears one cobweb exactly when the installation allows it. */
-    private static Runnable clears(GameTestHelper helper, String name, boolean expected, Setup installed) {
+    static Runnable clears(GameTestHelper helper, String name, boolean expected, Setup installed) {
         return () -> within(installed, () -> {
             helper.setBlock(NEAR, Blocks.COBWEB);
             var scene = Scene.of(helper, Divinity.ERIS);
@@ -144,7 +147,11 @@ public class ProtectionGameTest implements FabricGameTest {
             helper.succeed(); return;
         }
         var near = helper.absolutePos(NEAR);
-        var installed = new Setup(new TreeMap<>(Map.of(ClaimModStandIn.MOD, Kind.PROTECTION)), List.of(ClaimModStandIn.bridge()), Set.of(), true, List.of());
+        var installed = new Setup(new TreeMap<>(Map.of(ClaimModStandIn.MOD, Kind.PROTECTION)), List.of(ClaimModStandIn.bridge()), Set.of(), true, InfluenceProtection.setup().askable(), List.of());
+        // The same claim mod in a version that nobody checked. NDO must not call it even once, because it would hold the server.
+        var unchecked = new Setup(installed.systems(), installed.providers(), Set.of(), true, Set.of(), List.of());
+        var harmless = new Setup(new TreeMap<>(), installed.providers(), Set.of(), true, Set.of(), List.of());
+        var calls = new int[1];
         inTurn(helper, List.of(
             clears(helper, "A claim mod that did not register", false, installed),
             () -> ClaimModStandIn.install(pos -> false),
@@ -153,6 +160,16 @@ public class ProtectionGameTest implements FabricGameTest {
             () -> ClaimModStandIn.install(near::equals),
             clears(helper, "Claimed land", false, installed),
             heals(helper, "One claimed animal", false, true, installed),
+            // It lets go after 20 seconds, so that a mistake fails this test instead of the whole build.
+            () -> ClaimModStandIn.install(pos -> {
+                calls[0]++;
+                try { new CountDownLatch(1).await(20, TimeUnit.SECONDS); } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+                return false;
+            }),
+            clears(helper, "A provider that never answers", false, unchecked),
+            heals(helper, "A provider that never answers", false, false, unchecked),
+            clears(helper, "A provider that never answers, from a mod that was called harmless", false, harmless),
+            () -> { check(calls[0] == 0, "A provider that nobody checked was called " + calls[0] + " times"); LOGGER.info("Verified that a blocking provider is never called"); },
             () -> ClaimModStandIn.install(pos -> { throw new IllegalStateException("Expected failure of a test"); }),
             clears(helper, "A claim mod that fails", false, installed),
             ClaimModStandIn::uninstall,
@@ -164,36 +181,40 @@ public class ProtectionGameTest implements FabricGameTest {
     public void theInstalledModsDoNotStopManifestations(GameTestHelper helper) {
         var installed = withoutTestProvider();
         for (var mod : List.of("minecraft", "java", "fabric-api", "nihil", "lithium", "ferritecore", ModSurvey.COMMON_API))
-            check(!installed.systems().containsKey(mod), mod + " is not trusted");
+            check(!installed.systems().containsKey(mod), mod + " is not trusted: " + explained(installed));
         within(installed, () -> {
-            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).isEmpty(), "Nobody answers for " + InfluenceProtection.uncovered(operation));
+            for (var operation : Operation.values())
+                check(InfluenceProtection.uncovered(operation).isEmpty(), "Nobody answers for " + InfluenceProtection.uncovered(operation) + ": " + explained(installed));
         });
         var steps = new ArrayList<Runnable>(List.of(clears(helper, "The installed mods", true, installed), heals(helper, "The installed mods", true, false, installed)));
         if (loaded("lithium") && loaded("ferritecore")) steps.add(() -> {
-            check(installed.trusted().containsAll(List.of("lithium", "ferritecore")), "Missing trusted mods: " + installed.trusted());
-            LOGGER.info("Verified trusted mods {}", installed.trusted());
+            check(trusts(installed, "lithium") && trusts(installed, "ferritecore"), "Missing trusted mods: " + explained(installed));
+            LOGGER.info("Verified trusted mods {}", explained(installed));
         });
         // Trusted here only because the configuration of this server names it.
         if (loaded(Stranger.MOD) && !Stranger.EXPECTED) steps.add(() -> {
-            check(installed.trusted().contains(Stranger.MOD), "The declaration of the owner was not read");
+            check(trusts(installed, Stranger.MOD), "The declaration of the owner was not read");
             LOGGER.info("Verified a mod declared by the owner");
         });
         if (loaded("flan")) flan(helper, installed, steps);
         inTurn(helper, steps);
     }
+    private static boolean trusts(Setup installed, String mod) { return installed.trusted().stream().anyMatch(found -> found.mod().id().equals(mod)); }
+    private static List<String> explained(Setup installed) { return installed.mods().stream().map(InfluenceProtection::explain).toList(); }
     /**
-     * A real mod that nobody has classified, on a server without configuration. The other tests of that server run as
-     * if it were absent, so this one brings back what NDO really found.
+     * A real mod that nobody has classified, on a server without configuration. The other tests of that server run
+     * with a declaration, so this one brings back what NDO really found. There the provider of the tests is unchecked too.
      */
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "stranger")
     public void anInstalledStrangerStopsEveryManifestation(GameTestHelper helper) {
         check(loaded(Stranger.MOD) || !Stranger.EXPECTED, "The unclassified mod is not installed");
         if (!Stranger.EXPECTED) { helper.succeed(); return; }
         var found = Stranger.found;
-        check(found.systems().get(Stranger.MOD) == Kind.UNKNOWN && !found.trusted().contains(Stranger.MOD), "The unclassified mod was judged " + found.systems());
+        check(found.systems().get(Stranger.MOD) == Kind.UNKNOWN && !trusts(found, Stranger.MOD), "The unclassified mod was judged " + found.systems());
         check(!found.systems().containsKey(Stranger.LIBRARY), "The library inside a mod needs no decision");
+        check(Stranger.providersCreated == 0, "A provider that nobody checked was created");
         within(found, () -> {
-            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).equals(List.of(Stranger.MOD)), "Wrong refusal: " + InfluenceProtection.uncovered(operation));
+            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).equals(List.of(Stranger.MOD, "nihil_test")), "Wrong refusal: " + InfluenceProtection.uncovered(operation));
         });
         inTurn(helper, List.of(clears(helper, "An unclassified mod", false, found), heals(helper, "An unclassified mod", false, false, found),
             repairs(helper, "a mod is unclassified", found), () -> LOGGER.info("Verified that an unclassified mod stops every manifestation")));
@@ -205,6 +226,7 @@ public class ProtectionGameTest implements FabricGameTest {
         var corner = at.getX() + " " + at.getY() + " " + at.getZ();
         check(installed.systems().equals(Map.of("flan", Kind.PROTECTION)), "Flan was not recognized: " + installed.systems());
         steps.add(clears(helper, "Flan without the Common Protection API", false, installation(installed.systems(), List.of(), Set.of())));
+        steps.add(clears(helper, "Flan in a version that nobody checked", false, new Setup(installed.systems(), installed.providers(), installed.answered(), installed.commonApi(), Set.of(), List.of())));
         steps.add(() -> server.getCommands().performPrefixedCommand(source, "flan add " + corner + " " + corner + " " + helper.getLevel().dimension().location() + " +Admin"));
         steps.add(() -> within(installed, () -> {
             helper.setBlock(NEAR, Blocks.COBWEB); helper.setBlock(OTHER, Blocks.COBWEB);

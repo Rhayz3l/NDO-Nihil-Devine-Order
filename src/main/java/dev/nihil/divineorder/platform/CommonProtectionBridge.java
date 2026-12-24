@@ -2,23 +2,27 @@ package dev.nihil.divineorder.platform;
 
 import eu.pb4.common.protection.api.CommonProtection;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Asks every claim mod registered in the Common Protection API. This class is loaded only when that mod is installed.
- * The API answers "allowed" when nobody is registered, so {@link #namespaces} tells which mods really answer.
+ * The API answers "allowed" when nobody is registered, so {@link #registered} tells which mods really answer.
  */
 final class CommonProtectionBridge implements WorldProtection {
-    /** Flan, GOML, Cadmus and ItsOurs register under their own mod id. A provider named otherwise covers nobody, but is still asked. */
-    static Set<String> namespaces() {
-        var namespaces = new HashSet<String>();
+    /**
+     * Every provider and the class that would answer. Flan, GOML, Cadmus and ItsOurs register under their own mod id. A
+     * provider named otherwise covers nobody, but is still asked.
+     */
+    static Map<ResourceLocation, Class<?>> registered() {
+        var registered = new HashMap<ResourceLocation, Class<?>>();
         var ids = CommonProtection.getProviderIds();
-        if (ids != null) for (var id : ids) namespaces.add(id.getNamespace());
-        return namespaces;
+        if (ids != null) for (var id : ids) registered.put(id, CommonProtection.getProvider(id).getClass());
+        return registered;
     }
     private static Decision decide(boolean allowed) { return allowed ? Decision.ALLOW : Decision.DENY; }
     @Override public Decision check(ServerPlayer player, ServerLevel level, BlockPos pos, Operation operation) {

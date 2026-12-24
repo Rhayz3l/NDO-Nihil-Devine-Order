@@ -74,7 +74,7 @@ public final class DivineManifestations {
         if (selected.state() != State.SELECTED) {
             if (result.rejection() == Rejection.AREA_LIMIT) tell(p, "message.nihil.manifestation.area_limit");
             else if (selected.state() == State.NO_CANDIDATE)
-                tell(p, !InfluenceProtection.uncovered(BLOCK).isEmpty() ? "message.nihil.manifestation.unprotected"
+                tell(p, InfluenceProtection.paused(p.server) || !InfluenceProtection.uncovered(BLOCK).isEmpty() ? "message.nihil.manifestation.unprotected"
                     : influence.areaEnabled(o.prayer().area()) ? "message.nihil.manifestation.none" : "message.nihil.manifestation.closed_area");
             else tell(p, "message.nihil.manifestation.failed");
             return;

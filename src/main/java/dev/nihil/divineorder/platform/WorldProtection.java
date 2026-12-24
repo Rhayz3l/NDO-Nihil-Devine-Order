@@ -9,8 +9,12 @@ import java.util.Set;
 /**
  * Optional Fabric entrypoint "nihil:protection". Providers must authorize the specific operation: DENY, UNKNOWN and a
  * failure all refuse it, and so does a late answer. A provider answers for the mod that declares it and for the mods
- * named by {@link #covers}. It can only refuse: an ALLOW never overrules the refusal of another provider. All calls
- * come from the server thread, right before the act as well as during the search, so an answer must be quick.
+ * named by {@link #covers}. It can only refuse: an ALLOW never overrules the refusal of another provider.
+ *
+ * <p>All calls come from the server thread, right before the act as well as during the search. <b>An answer must come
+ * from memory.</b> It must not wait for a file, the network, a lock, another thread or a task of the server, because
+ * NDO cannot stop a call that does not return. A provider is created and called only when NDO or the server owner lists
+ * its mod in the installed version as one that keeps this rule.
  */
 public interface WorldProtection {
     enum Decision { ALLOW, DENY, UNKNOWN }

@@ -82,6 +82,14 @@ def strangerJar = tasks.register('strangerJar', Jar) {
     archiveFileName = 'stranger.jar'
     destinationDirectory = layout.buildDirectory.dir('gametest-libs')
 }
+// What an administrator writes after checking a mod. The provider of the tests needs a line like every other provider.
+def protectionFile = { File directory, String text ->
+    def file = new File(directory, 'config/nihil-protection.properties')
+    file.parentFile.mkdirs()
+    file.text = text
+}
+def checkedProvider = 'providers=nihil_test@0.2.0\n'
+tasks.matching { it.name == 'runGametest' }.configureEach { doFirst { protectionFile(file('build/gametest'), checkedProvider) } }
 def productionServer = { String name, String directory, Closure more ->
     tasks.register(name, net.fabricmc.loom.task.prod.ServerProductionRunTask) {
         installerVersion = '1.0.3'
@@ -91,22 +99,22 @@ def productionServer = { String name, String directory, Closure more ->
         configure more
     }
 }
-productionServer('runProductionGametest', 'production-server') {}
+productionServer('runProductionGametest', 'production-server') { doFirst { protectionFile(runDir.get().asFile, checkedProvider) } }
 productionServer('runCompatibilityGametest', 'compatibility-server') {
     mods.from configurations.compatibilityServer
     mods.from strangerJar
-    // What an administrator writes after checking that mod. Every other mod of this server must work without a line.
-    doFirst {
-        def file = new File(runDir.get().asFile, 'config/nihil-protection.properties')
-        file.parentFile.mkdirs()
-        file.text = 'non-protection=nihil_stranger\n'
-    }
+    // Every other mod of this server must work without a line.
+    doFirst { protectionFile(runDir.get().asFile, checkedProvider + 'non-protection=nihil_stranger@1.0.0\n') }
 }
+// No configuration at all.
 productionServer('runStrangerGametest', 'stranger-server') {
     mods.from strangerJar
     jvmArgs.add '-Dnihil.expect-stranger=true'
 }
-productionServer('runGametestWithoutFishingHook', 'no-fishing-server') { jvmArgs.add '-Dnihil.no-fishing-hook=true' }
+productionServer('runGametestWithoutFishingHook', 'no-fishing-server') {
+    jvmArgs.add '-Dnihil.no-fishing-hook=true'
+    doFirst { protectionFile(runDir.get().asFile, checkedProvider) }
+}
 def productionClient = { String name, String directory, Closure more ->
     tasks.register(name, net.fabricmc.loom.task.prod.ClientProductionRunTask) {
         mods.from remapGametestJar

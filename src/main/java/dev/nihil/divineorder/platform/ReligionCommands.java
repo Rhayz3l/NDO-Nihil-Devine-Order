@@ -25,20 +25,26 @@ public final class ReligionCommands {
                 }));
             }
             policy.then(Commands.literal("status").executes(ctx -> {
-                var p = ctx.getSource().getPlayerOrException();
-                boolean enabled = ReligionSessions.influence(p.server).areaEnabled(InfluenceProtection.area(p.serverLevel(), p.blockPosition()));
-                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.area",
+                // The console stands nowhere, but its owner needs the mods all the same.
+                var p = ctx.getSource().getPlayer();
+                boolean enabled = p == null || ReligionSessions.influence(p.server).areaEnabled(InfluenceProtection.area(p.serverLevel(), p.blockPosition()));
+                if (p != null) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.area",
                     ReligionText.text(enabled ? "message.nihil.influence.enabled" : "message.nihil.influence.disabled")), false);
                 var setup = InfluenceProtection.setup();
-                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.systems",
-                    setup.systems().isEmpty() ? "-" : String.join(", ", setup.systems().keySet()), setup.trusted().isEmpty() ? "-" : String.join(", ", setup.trusted())), false);
-                var silent = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK, ModSurvey.Kind.PROTECTION);
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.trusted",
+                    setup.trusted().isEmpty() ? "-" : String.join(", ", setup.trusted().stream().map(InfluenceProtection::explain).toList())), false);
+                for (var found : setup.mods()) if (found.verdict().kind() != ModSurvey.Kind.NON_PROTECTION)
+                    ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mod", InfluenceProtection.explain(found)), false);
+                var silent = InfluenceProtection.silent();
                 var unknown = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK, ModSurvey.Kind.UNKNOWN);
                 var silentOres = InfluenceProtection.uncovered(WorldProtection.Operation.REVEAL);
-                if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", String.join(", ", silent)), false);
-                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", String.join(",", unknown), InfluenceProtection.CONFIG), false);
-                if (silent.isEmpty() && unknown.isEmpty() && !silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
-                return enabled && silent.isEmpty() && unknown.isEmpty() ? 1 : 0;
+                boolean denied = !InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK).isEmpty();
+                if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", InfluenceProtection.entries(silent), InfluenceProtection.CONFIG), false);
+                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", InfluenceProtection.CONFIG, InfluenceProtection.entries(unknown)), false);
+                if (!denied && !silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
+                boolean paused = InfluenceProtection.paused(ctx.getSource().getServer());
+                if (paused) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.paused"), false);
+                return enabled && !paused && !denied ? 1 : 0;
             }));
             policy.then(Commands.literal("incidents").executes(ctx -> {
                 var incidents = ReligionSessions.influence(ctx.getSource().getServer()).incidents();

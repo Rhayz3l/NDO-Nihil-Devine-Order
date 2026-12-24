@@ -38,7 +38,8 @@ jobs:
           ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
           # The second run starts from the saved world and checks what survived the restart.
           ./gradlew runGametest --console=plain 2>&1 | tee restart.log
-          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event' 'Verified the Common Protection API'; do
+          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event' 'Verified the Common Protection API' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only'; do
             grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
           done
       - name: Production servers with the distributed JAR
@@ -50,9 +51,10 @@ jobs:
             for line in "$@"; do grep -q "$line" "$log" || { echo "Missing in $task: $line" | tee -a "$log"; exit 1; }; done
           }
           # NDO and Fabric API alone, then next to other mods, then with a mod that nobody has classified, then on a hook class without the expected call.
-          run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave'
-          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified trusted mods' 'Verified a mod declared by the owner' 'Verified a real claim of Flan'
-          run runStrangerGametest stranger.log 'Verified that an unclassified mod stops every manifestation'
+          run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave' 'Verified the pause after a late answer'
+          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified trusted mods' 'Verified a mod declared by the owner' 'Verified a real claim of Flan' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only' 'Verified the status'
+          run runStrangerGametest stranger.log 'Verified that an unclassified mod stops every manifestation' 'Verified trust in one version only'
           run runGametestWithoutFishingHook no-fishing.log 'Verified a start without the fishing injection point'
       - name: Production clients with the distributed JAR
         run: |
@@ -70,6 +72,23 @@ jobs:
           name: nihil-divine-order
           path: build/libs/*.jar
           if-no-files-found: error
+      - name: Publish files as check runs
+        if: always() && contains(github.event.head_commit.message, '[publish-files]')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import base64, glob, json, os, subprocess
+          for path in glob.glob('build/libs/*[0-9].jar') + glob.glob('build/*-client/screenshots/*.png'):
+              data = base64.b64encode(open(path, 'rb').read()).decode()
+              parts = [data[i:i + 60000] for i in range(0, len(data), 60000)]
+              name = os.path.basename(path) if path.endswith('.jar') else path.split('/')[1] + '-' + os.path.basename(path)
+              for n, part in enumerate(parts):
+                  body = {'name': f'file {name} {n + 1:02}/{len(parts):02}', 'head_sha': os.environ['GITHUB_SHA'],
+                          'status': 'completed', 'conclusion': 'neutral', 'output': {'title': 'Base64', 'summary': 'Base64 part', 'text': part}}
+                  subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                                 input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          PY
       - name: Publish log excerpt as a check run
         if: always()
         env:
