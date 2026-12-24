@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.GameType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.io.IOException;
@@ -129,7 +130,7 @@ public final class InfluenceProtection {
         if (player == null || player.level() != level || !level.isInWorldBounds(pos) || !level.hasChunkAt(pos) ||
             !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(player, pos)) return false;
         // The player's own hands could not do it either.
-        if (player.isSpectator() || operation == Operation.BLOCK && !player.mayBuild()) return false;
+        if (player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR || operation == Operation.BLOCK && !player.mayBuild()) return false;
         if (requireArea && !ReligionSessions.influence(player.server).areaEnabled(area(level, pos))) return false;
         if (!uncovered(operation).isEmpty()) return false;
         int tick = player.server.getTickCount();
