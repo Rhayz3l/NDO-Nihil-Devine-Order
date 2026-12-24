@@ -4,13 +4,13 @@
 
 | Prova | Esito |
 | --- | --- |
-| Test JUnit | 65 su 65 |
-| GameTest in sviluppo, con Common Protection API | 41 su 41 |
-| GameTest dopo il riavvio dello stesso mondo | 41 su 41, dati ripristinati |
-| GameTest con il JAR su server di produzione, solo NDO e Fabric API | 41 su 41 |
-| GameTest con il JAR accanto a Flan 1.11.0, Common Protection API 1.0.0, Lithium 0.15.4 e FerriteCore 7.0.2 | 41 su 41 |
-| GameTest con il JAR accanto a una mod non classificata, senza configurazione | 41 su 41 |
-| GameTest con il JAR senza il punto di iniezione della pesca | 41 su 41 |
+| Test JUnit | 71 su 71 |
+| GameTest in sviluppo, con Common Protection API | 43 su 43 |
+| GameTest dopo il riavvio dello stesso mondo | 43 su 43, dati ripristinati |
+| GameTest con il JAR su server di produzione, solo NDO e Fabric API | 43 su 43 |
+| GameTest con il JAR accanto a Flan 1.11.0, Common Protection API 1.0.0, Lithium 0.15.4 e FerriteCore 7.0.2 | 43 su 43 |
+| GameTest con il JAR accanto a una mod non classificata con quattro mod al suo interno, senza configurazione | 43 su 43 |
+| GameTest con il JAR senza il punto di iniezione della pesca | 43 su 43 |
 | Client di produzione con il JAR | superato |
 | Client di produzione con il JAR e Sodium 0.6.13 | superato |
 | `python3 verification/verify-jar.py` | superato |
@@ -56,7 +56,51 @@ Quando un provider controllato risponde comunque in ritardo, NDO rifiuta e per u
 
 ### Fiducia per versione
 
-ID e versione devono corrispondere esattamente. Dopo un aggiornamento la mod torna sconosciuta. Una versione illeggibile non è mai accettata. Le regole e gli esempi sono nel README, "Other mods". Fa eccezione la libreria annidata che non avvia codice: NDO rilegge il suo `fabric.mod.json` a ogni avvio, quindi la prova non dipende dalla versione.
+ID e versione devono corrispondere esattamente. Dopo un aggiornamento la mod torna sconosciuta. Una versione illeggibile non è mai accettata. Le regole e gli esempi sono nel README, "Other mods". La regola vale anche per le mod contenute in altre mod.
+
+## Mod annidate
+
+### I due difetti
+
+Sono stati riprodotti nel gioco sul codice precedente (`a14a22f`), con i soli test nuovi, dalle esecuzioni [51570572349](https://github.com/Rhayz3l/NDO/actions/runs/51570572349) e [51571110884](https://github.com/Rhayz3l/NDO/actions/runs/51571110884). Le righe sono in `verification/0.2.0/nested-reproduction.txt`. L'amministratore aveva dichiarato solo il contenitore `nihil_stranger@1.0.0`.
+
+| Difetto | Cosa è successo | Ora |
+| --- | --- | --- |
+| Una libreria annidata passava per innocua se il suo `fabric.mod.json` non dichiarava codice | `nihil_stranger_library@1.0.0` contiene una classe e un servizio Java. Il servizio è stato eseguito, ma NDO la chiamava "a library that starts no code" | Sconosciuta, nega |
+| Un contenitore fidato trasmetteva la fiducia a versioni mai verificate | Lithium 99.0.0 e un falso modulo di Fabric API, con ID e versione giusti, sono stati accettati. La manifestazione ha rimosso la ragnatela | Sconosciuti, negano |
+
+### Il modello corretto
+
+- **Ogni mod caricata è giudicata da sola**, per ID e versione. Il contenitore è mostrato, ma non decide nulla.
+- **`fabric.mod.json` non è una prova** in favore di una mod. Può solo farla riconoscere come protezione.
+- **Nessun provider risponde per una mod sconosciuta.** Prima un provider poteva coprirla. Ora può parlare solo per una protezione riconosciuta.
+- **Due mod che rivendicano lo stesso ID**, anche attraverso `provides`, sono entrambe sconosciute e nessuna riga può cambiarlo.
+- **Fabric API** è l'unica eccezione. Per i suoi 49 moduli servono insieme ID, versione, SHA-256 del file caricato e la presenza del file distribuito di Fabric API 0.116.19+1.21.1, anch'esso controllato con SHA-256. Un test confronta l'elenco con i file scaricati da Fabric e da Modrinth, che sono identici. Lo SHA-256 del file esterno è quello pubblicato da Fabric.
+- **Una mod sotto `providers` è una protezione.** La stessa mod sotto una chiave `non-protection` rende il file non valido. Prima la riga innocua vinceva, anche se il provider non si registrava mai.
+- **Il Loader non nasconde nulla.** Secondo il codice di Fabric Loader 0.20.1, un JAR annidato senza `fabric.mod.json` non viene caricato e tutti gli altri compaiono nell'elenco che NDO legge. Se più mod contengono la stessa libreria ne parte una sola copia, giudicata una volta.
+
+### Le prove richieste
+
+| Caso | Prova |
+| --- | --- |
+| 1. Contenitore fidato con libreria sconosciuta | `TrustGameTest.aTrustedModDoesNotVouchForWhatItHolds`, nel gioco. Ogni parte, tolta da sola dalla configurazione, basta a negare |
+| 2. Contenitore fidato con libreria classificata | Stesso test: con tutte le righe la manifestazione avviene |
+| 3. Libreria con codice eseguibile | La libreria di prova contiene `dev.nihil.stranger.Regions` |
+| 4. Libreria con servizio Java | Il test avvia davvero il servizio con `ServiceLoader`, poi controlla che la libreria neghi |
+| 5. Versione diversa da quella autorizzata | Stesso test, e `ModSurveyTest` |
+| 6. Lithium 99 in un contenitore autorizzato | Stesso test, sul server dove Lithium 99.0.0 è annidato |
+| 7. ID duplicato o in conflitto | Nel gioco: due file annidati con lo stesso ID, il Loader ne carica uno e NDO giudica quello. In `ModSurveyTest`: due mod con lo stesso ID o con `provides` in conflitto |
+| 8. Moduli verificati di Fabric API | `TrustGameTest.onlyTheRealModulesOfFabricApiNeedNoLine`: 38 file sul server. Sul client tutti e 50 |
+| 9. Modulo non verificato | Un falso `fabric-sound-api-v1` con ID e versione giusti nega. In sviluppo negano anche i moduli veri, perché Loom ne riscrive i file. `FabricApiTest` sostituisce il contenuto di un modulo vero |
+| 10. Elenco completo nel comando di stato | `TrustGameTest.theStatusShowsEveryLoadedMod` confronta il comando con l'elenco del Loader |
+
+### Test esistenti cambiati
+
+Tre gruppi di test affermavano la regola difettosa. Nessuno è stato tolto senza un sostituto più severo.
+
+- `ModSurveyTest`: due prove davano per innocue le librerie passive e le parti di un contenitore fidato. Ora si aspettano un rifiuto.
+- `ProtectionGameTest`: un provider copriva anche una mod sconosciuta, e la libreria annidata non richiedeva una riga.
+- `TrustGameTest`: le configurazioni accettate ora nominano ogni mod, e il controllo dello stato copre tutte le mod caricate.
 
 ## Copertura
 
@@ -66,10 +110,10 @@ ID e versione devono corrispondere esattamente. Dopo un aggiornamento la mod tor
 - **Comando di stato**: eseguito dalla console, mostra versione e motivo di ogni mod, il file rifiutato e la riga pronta da copiare.
 
 - **Manifestazioni**: ognuna delle dodici è eseguita con una preghiera reale sull'altare e ne è verificato l'effetto sul mondo. Per Ptah sono verificati consumo singolo, maturazione, scadenza, cambio di patrono e rifiuto. Per Eris zombie e husk sono provati separatamente. Per Tyche la pesca passa dal tiro di loot reale.
-- **Altre mod**: le mod verificate o dichiarate dall'amministratore non bloccano nulla. Una mod sconosciuta blocca tutto, anche accanto a una protezione che risponde. Una mod di protezione senza risposta blocca blocchi, creature e attrezzi. Un provider vale solo per la propria mod e per quelle che dichiara. Risposta sconosciuta, risposta assente, risposta in ritardo, eccezione, errore di collegamento e stack esaurito negano. Con la Common Protection API sono provati terreno libero, terreno reclamato, animale reclamato, provider che fallisce e provider ritirato.
+- **Altre mod**: le mod verificate o dichiarate dall'amministratore non bloccano nulla. Una mod sconosciuta blocca tutto, anche accanto a una protezione che risponde. Una mod di protezione senza risposta blocca blocchi, creature e attrezzi. Un provider vale solo per la propria mod e per le protezioni che dichiara, mai per una mod sconosciuta. Con la Common Protection API vale per la mod di cui porta il nome e per quella che lo contiene. Risposta sconosciuta, risposta assente, risposta in ritardo, eccezione, errore di collegamento e stack esaurito negano. Con la Common Protection API sono provati terreno libero, terreno reclamato, animale reclamato, provider che fallisce e provider ritirato.
 - **Flan reale**: un claim creato con il comando di Flan protegge il blocco e l'animale al suo interno, mentre la manifestazione sceglie il bersaglio vicino fuori dal claim. Eliminato il claim, il blocco torna disponibile. Senza la Common Protection API tutto è negato.
-- **Mod non classificata**: un JAR minimo che non dichiara nulla, con una libreria al suo interno, è installato davvero. Senza configurazione nega blocchi, creature e attrezzi. Con la riga `non-protection` smette di bloccare. La libreria non richiede una riga.
-- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione del territorio e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, intervalli, versioni mancanti, ID non validi, una mod dichiarata insieme protezione e innocua o testo illeggibile: rifiutato per intero.
+- **Mod non classificata**: un JAR che non dichiara nulla, con altre mod al suo interno, è installato davvero. Senza configurazione nega blocchi, creature e attrezzi. Smette di bloccare solo quando anche ogni mod interna ha la sua riga.
+- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione del territorio e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, intervalli, versioni mancanti, ID non validi, voci ripetute, una mod dichiarata insieme protezione o provider e innocua, una mod di claim nota dichiarata innocua o testo illeggibile: rifiutato per intero.
 - **Momento del controllo**: un provider che autorizza solo la prima volta permette la scelta ma non l'effetto, per colture, rame, ragnatele, ametista, animali, attrezzi e minerali. Per la pesca il rifiuto è provato alla cattura.
 - **Confini**: altare sull'ultimo blocco di un chunk, con bersagli dentro e fuori. Provate tutte le combinazioni di aree aperte e chiuse, la stessa area aperta in un'altra dimensione e il bordo del mondo, per blocchi e creature.
 - **Client**: in un mondo reale il client riceve il contorno del minerale rivelato, lo mostra nella posizione giusta e lo toglie quando il blocco viene scavato. La prova ha scoperto che il minerale appariva nero, difetto corretto.
@@ -82,8 +126,10 @@ ID e versione devono corrispondere esattamente. Dopo un aggiornamento la mod tor
 
 ## JAR
 
-`release/nihil-divine-order-0.2.0.jar`, 254.258 byte
-SHA-256 `b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4`
+`nihil-divine-order-0.2.0.jar`, 260.721 byte
+SHA-256 `f31c659280d1990159ce4c4c6fd4633e6fb8eb8abf01d25da3582ee560966789`
+
+È l'artifact `nihil-divine-order` dell'esecuzione indicata in `verification/0.2.0/ci-results.txt`. Il controllo del suo contenuto fa parte della build.
 
 ## Limiti
 
@@ -96,6 +142,7 @@ SHA-256 `b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4`
 | La fortuna di pesca richiedeva una prima pesca normale per sessione | Il punto di iniezione è controllato quando la classe viene caricata |
 | Il minerale rivelato restava visibile dopo il cambio di patrono | L'indicazione finisce con il legame |
 | Una mod di protezione che non si descrive come tale passava per innocua | È sconosciuta e nega |
+| Una mod fidata garantiva per ciò che conteneva | Ogni mod annidata è giudicata da sola |
 | Il file della 0.1.0 spariva dal backup al secondo salvataggio | Resta accanto al nuovo come `nihil-religion.dat.v2` |
 | Contorno visto da un client, mod di protezione reale, avvio senza punto di iniezione, statistica del bottino e autosalvataggio naturale non provati | Provati in automatico a ogni push |
 
@@ -116,7 +163,9 @@ SHA-256 `b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4`
 - Ogni mod fuori dall'elenco verificato richiede una riga di configurazione, anche nel mondo locale e anche per le mod solo client. È il prezzo di UNKNOWN = DENY.
 - NDO non può interrompere un provider. Chi ne elenca uno sotto `providers` garantisce che risponda senza aspettare. Se sbaglia, il server può fermarsi.
 - Flan consulta un proprio evento, a cui altre mod possono collegarsi. Il loro codice gira allora dentro la risposta di Flan. Quelle mod devono comunque essere classificate.
-- La fiducia riguarda ID e versione dichiarati, non il contenuto del file. Un JAR modificato con la stessa versione passa per quello controllato.
+- La fiducia riguarda ID e versione dichiarati, non il contenuto del file. Un JAR modificato con la stessa versione passa per quello controllato. Solo per Fabric API è controllato anche il contenuto.
+- NDO giudica le mod che il Loader conosce. Una libreria copiata direttamente fra le classi di una mod non è una mod a sé: fa parte di quella mod, e chi la dichiara innocua risponde anche per lei.
+- Una mod con librerie interne richiede una riga per ognuna. Una versione di Fabric API diversa da quella verificata ne richiede circa quaranta sul server e cinquanta sul client.
 - Un amministratore che dichiara innocua una mod di protezione sconosciuta a NDO la disattiva per NDO. Se la mod si descrive come protezione, serve una chiave apposita.
 - Ogni aggiornamento di una mod dichiarata richiede di aggiornare la riga e riavviare.
 - NDO vede le mod, non i datapack.

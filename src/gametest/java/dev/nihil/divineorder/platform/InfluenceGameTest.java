@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.InteractionHand;
@@ -37,6 +38,12 @@ import java.util.*;
  */
 public class InfluenceGameTest implements FabricGameTest {
     static final BlockPos ALTAR = new BlockPos(4, 1, 4), NEAR = new BlockPos(3, 2, 3);
+    /**
+     * What the server had restored when it started. The event and the curse of the restart tests last 6000 ticks, and the
+     * test server does not wait between ticks, so on some machines they are over before their test runs again.
+     */
+    private static ConsequenceArchive restored;
+    static void remember(MinecraftServer server) { restored = ReligionSessions.consequences(server).snapshot(server.overworld().getGameTime()); }
     static void check(boolean condition, String message) { if (!condition) throw new GameTestAssertException(message); }
 
     /** Structures can share a chunk, and with it the limit of four manifestations per minute. Those of this tick are kept. */
@@ -495,10 +502,12 @@ public class InfluenceGameTest implements FabricGameTest {
         var server = helper.getLevel().getServer(); var service = ReligionSessions.consequences(server);
         long now = server.overworld().getGameTime();
         var key = new DivineEvent.Key(DivineEvent.Type.ASCENDANCY, Divinity.TET, null);
-        var restored = service.events(now).stream().filter(e -> e.key().equals(key)).findFirst();
-        if (restored.isPresent()) {
-            check(restored.get().start() < now, "The restored event started again");
-            LoggerFactory.getLogger("NDO GameTest").info("Verified restored event");
+        var earlier = restored.events().stream().filter(e -> e.key().equals(key)).findFirst();
+        if (earlier.isPresent()) {
+            long start = earlier.get().start();
+            check(start < restored.gameTime(), "The restored event started again");
+            check(service.events(now).contains(earlier.get()) == (now < earlier.get().end()), "The restored event does not end at its time");
+            LoggerFactory.getLogger("NDO GameTest").info("Verified restored event, {} ticks old at the start and {} now", restored.gameTime() - start, now - start);
             helper.succeed(); return;
         }
         var scene = Scene.of(helper, Divinity.TET); var player = scene.player; var religion = ReligionSessions.state(server);
@@ -529,15 +538,20 @@ public class InfluenceGameTest implements FabricGameTest {
         if (service.reputation(marker, village, now) == 0) {
             service.affiliated(marker, devotee(Divinity.ERIS), Divinity.AETHON, site, now);
             service.offered(marker, village, Divinity.PTAH, Divinity.PTAH, Divinity.PTAH, site, now);
+            check(service.has(marker, MarkType.CURSE_ERIS, now), "Missing curse");
             log.info("Created consequence marker");
-        } else log.info("Verified restored consequences");
-        check(service.has(marker, MarkType.CURSE_ERIS, now), "Missing curse");
+        } else {
+            var curse = restored.marks().getOrDefault(marker, Map.of()).get(Divinity.ERIS);
+            check(curse != null && curse.type() == MarkType.CURSE_ERIS, "Missing curse after the restart");
+            check(service.has(marker, MarkType.CURSE_ERIS, now) == (now < curse.until()), "The restored curse does not end at its time");
+            log.info("Verified restored consequences, {} ticks old at the start and {} now", restored.gameTime() - curse.since(), now - curse.since());
+        }
         check(service.relation(Divinity.ERIS, Divinity.AETHON, now) == -2, "Missing relation");
         check(service.reputation(marker, village, now) == 5, "Missing reputation");
         server.saveEverything(true, true, true);
         check(!service.dirty(), "The save did not clear the dirty state");
         var saved = new ReligionStore(server.getWorldPath(LevelResource.ROOT).resolve("data/nihil-religion.dat")).load().consequences();
-        check(saved.marks().get(marker).get(Divinity.ERIS).type() == MarkType.CURSE_ERIS, "The curse was not saved");
+        check(saved.marks().getOrDefault(marker, Map.of()).containsKey(Divinity.ERIS) == service.has(marker, MarkType.CURSE_ERIS, now), "The curse was not saved");
         helper.succeed();
     }
 }
