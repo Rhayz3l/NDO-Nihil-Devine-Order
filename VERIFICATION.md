@@ -104,7 +104,11 @@ Tre gruppi di test affermavano la regola difettosa. Nessuno è stato tolto senza
 
 ### Una prova instabile sul riavvio
 
-L'esecuzione [51575560555](https://github.com/Rhayz3l/NDO/actions/runs/51575560555) è fallita in `consequencesSurviveARestart`, mentre un'altra sullo stesso commit è passata. La maledizione e l'evento usati dalla prova durano 6000 tick, e il server di prova non aspetta fra un tick e l'altro: su una macchina lenta scadevano prima del controllo. Otto riavvii misurati, quattro con il processore sovraccarico, lo confermano. All'avvio i dati c'erano sempre, ma in due casi la durata finiva prima della prova. La prova ora legge i dati appena il server parte e controlla che scadano al momento giusto. Il codice della mod non è cambiato. Misure in `verification/0.2.0/restart-timing.txt`.
+Le esecuzioni [51575560555](https://github.com/Rhayz3l/NDO/actions/runs/51575560555) e [51583873386](https://github.com/Rhayz3l/NDO/actions/runs/51583873386) sono fallite in `consequencesSurviveARestart`, mentre altre sullo stesso commit sono passate. Il difetto era nella prova, non nella mod.
+
+- **Causa.** La maledizione e l'evento usati dalla prova durano 6000 tick. Il server di prova non aspetta fra un tick e l'altro, quindi il numero di tick di un'esecuzione dipende dalla macchina: ne sono stati misurati da 1825 a oltre 7600. I dati potevano scadere prima o dopo il riavvio. Un primo correttivo copriva solo il secondo caso.
+- **Prova attuale.** Quando il server si ferma, la prova crea una maledizione e un evento nuovi e scrive tutte le conseguenze, con la durata che resta. Al riavvio ciò che NDO ha ripristinato deve essere identico, riga per riga. Prima erano controllati solo quattro valori.
+- **Esito.** In dodici riavvii su dodici, sei con il processore sovraccarico, nulla è andato perso o cambiato. Le misure sono in `verification/0.2.0/restart-comparison.txt`.
 
 ## Copertura
 
