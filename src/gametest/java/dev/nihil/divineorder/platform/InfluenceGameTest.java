@@ -504,10 +504,11 @@ public class InfluenceGameTest implements FabricGameTest {
         var key = new DivineEvent.Key(DivineEvent.Type.ASCENDANCY, Divinity.TET, null);
         var earlier = restored.events().stream().filter(e -> e.key().equals(key)).findFirst();
         if (earlier.isPresent()) {
-            long start = earlier.get().start();
-            check(start < restored.gameTime(), "The restored event started again");
+            // The clock of this server begins at zero again, so only the rest of the duration tells an old event from a new one.
+            long left = earlier.get().end() - restored.gameTime();
+            check(left > 0 && left < DivineEvent.Type.ASCENDANCY.duration, "The restored event started again");
             check(service.events(now).contains(earlier.get()) == (now < earlier.get().end()), "The restored event does not end at its time");
-            LoggerFactory.getLogger("NDO GameTest").info("Verified restored event, {} ticks old at the start and {} now", restored.gameTime() - start, now - start);
+            LoggerFactory.getLogger("NDO GameTest").info("Verified restored event, with {} ticks left at the start and {} now", left, earlier.get().end() - now);
             helper.succeed(); return;
         }
         var scene = Scene.of(helper, Divinity.TET); var player = scene.player; var religion = ReligionSessions.state(server);
@@ -542,9 +543,9 @@ public class InfluenceGameTest implements FabricGameTest {
             log.info("Created consequence marker");
         } else {
             var curse = restored.marks().getOrDefault(marker, Map.of()).get(Divinity.ERIS);
-            check(curse != null && curse.type() == MarkType.CURSE_ERIS, "Missing curse after the restart");
+            check(curse != null && curse.type() == MarkType.CURSE_ERIS && curse.until() - restored.gameTime() < 6000, "Missing curse after the restart");
             check(service.has(marker, MarkType.CURSE_ERIS, now) == (now < curse.until()), "The restored curse does not end at its time");
-            log.info("Verified restored consequences, {} ticks old at the start and {} now", restored.gameTime() - curse.since(), now - curse.since());
+            log.info("Verified restored consequences, with {} ticks left at the start and {} now", curse.until() - restored.gameTime(), curse.until() - now);
         }
         check(service.relation(Divinity.ERIS, Divinity.AETHON, now) == -2, "Missing relation");
         check(service.reputation(marker, village, now) == 5, "Missing reputation");
