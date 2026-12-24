@@ -11,14 +11,33 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Almost all of these mods exist and describe themselves in this way. */
 class ModSurveyTest {
     @TempDir Path temp;
-    /** In the version that NDO verified, if there is one. */
+    private static final Set<String> TRUSTED = new TreeSet<>(ModSurvey.VERIFIED);
+    static { TRUSTED.addAll(FabricApi.FILES.keySet()); }
+    private static String version(String entry) { return entry.substring(ModSurvey.id(entry).length() + 1); }
+    /** In the version and with the content that NDO verified, if there are any. */
     private static Mod mod(String id, String name, String description) {
-        var version = ModSurvey.VERIFIED.stream().filter(entry -> ModSurvey.id(entry).equals(id)).map(entry -> entry.substring(id.length() + 1)).findFirst();
-        return new Mod(id, version.orElse("1.2.3"), name, description, false, null);
+        var at = TRUSTED.stream().filter(entry -> ModSurvey.id(entry).equals(id)).findFirst().orElse(id + "@1.2.3");
+        return new Mod(id, version(at), name, description, Set.of(), null, FabricApi.FILES.getOrDefault(at, ""));
     }
-    private static Mod in(String version, Mod mod) { return new Mod(mod.id(), version, mod.name(), mod.description(), mod.library(), mod.container()); }
-    private static Mod inside(Mod container, boolean library, Mod mod) { return new Mod(mod.id(), mod.version(), mod.name(), mod.description(), library, container); }
-    private static Kind kind(Mod mod, Decisions decisions) { return ModSurvey.judge(mod, decisions).kind(); }
+    private static Mod trusted(String at) { return mod(ModSurvey.id(at), "", ""); }
+    private static Mod in(String version, Mod mod) { return new Mod(mod.id(), version, mod.name(), mod.description(), mod.provides(), mod.container(), mod.content()); }
+    private static Mod inside(Mod container, Mod mod) { return new Mod(mod.id(), mod.version(), mod.name(), mod.description(), mod.provides(), container.at(), mod.content()); }
+    private static Mod standingFor(String other, Mod mod) { return new Mod(mod.id(), mod.version(), mod.name(), mod.description(), Set.of(other), mod.container(), mod.content()); }
+    private static Mod changed(Mod mod) { return new Mod(mod.id(), mod.version(), mod.name(), mod.description(), mod.provides(), mod.container(), "0".repeat(64)); }
+    private static final Mod FABRIC_API = trusted("fabric-api@0.116.19+1.21.1");
+    /** The verdict about the first of these mods when all of them are loaded. */
+    private static Verdict verdict(Decisions decisions, Mod mod, Mod... others) {
+        var loaded = new ArrayList<>(List.of(mod)); loaded.addAll(List.of(others));
+        var found = ModSurvey.judge(loaded, decisions);
+        // Every mod has a verdict of its own, in the order of the loader.
+        assertEquals(loaded, found.stream().map(Found::mod).toList());
+        return found.getFirst().verdict();
+    }
+    /** Next to the verified Fabric API, without which NDO does not start. */
+    private static Verdict judge(Mod mod, Decisions decisions) {
+        return mod.id().equals(FABRIC_API.id()) ? verdict(decisions, mod) : verdict(decisions, mod, FABRIC_API);
+    }
+    private static Kind kind(Mod mod, Decisions decisions) { return judge(mod, decisions).kind(); }
     private static final Mod SODIUM = mod("sodium", "Sodium", "Sodium is a powerful rendering engine for Minecraft which greatly improves frame rates and micro-stutter, while fixing many graphical issues");
     /** None of them speaks of protecting land. Only some were verified. */
     private static final List<Mod> SILENT = List.of(SODIUM,
@@ -67,7 +86,8 @@ class ModSurveyTest {
         mod("visitor_protection", "Visitor Protection", "Lets anyone join while only configured builders can edit the world."));
 
     private static Decisions harmless(String... entries) { return new Decisions(Set.of(), Set.of(entries), Set.of(), Set.of()); }
-    private static final Mod BUNDLE = mod("bundle", "Bundle", "");
+    private static Decisions providers(String... entries) { return new Decisions(Set.of(), Set.of(), Set.of(), Set.of(entries)); }
+    private static final Mod BUNDLE = mod("bundle", "Bundle", ""), LIBRARY = mod("org_example_trees", "trees", "");
 
     /** Saying nothing about protection is no evidence. Only the verified mods are trusted without the owner. */
     @Test void aModThatSaysNothingStaysUnknown() {
@@ -81,19 +101,18 @@ class ModSurveyTest {
     }
     /** An update can change what a mod does, so trust never moves on to another version by itself. */
     @Test void trustEndsWithTheVersion() {
-        for (var entry : ModSurvey.VERIFIED) {
-            var id = ModSurvey.id(entry); var version = entry.substring(id.length() + 1);
-            assertEquals(Kind.NON_PROTECTION, kind(new Mod(id, version, "", "", false, null), Decisions.NONE), entry);
+        for (var entry : TRUSTED) {
+            var known = trusted(entry); var version = known.version();
+            assertEquals(Kind.NON_PROTECTION, kind(known, Decisions.NONE), entry);
             for (var other : List.of(version + ".1", version + "-beta", "0" + version, version.split("\\+")[0] + "+other", "99.0.0")) {
-                var mod = new Mod(id, other, "", "", false, null);
-                assertEquals(Kind.UNKNOWN, kind(mod, Decisions.NONE), mod.at());
-                assertEquals("classified only for version " + version, ModSurvey.judge(mod, Decisions.NONE).reason());
+                var mod = in(other, known);
+                assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version " + version, "non-protection"), judge(mod, Decisions.NONE), mod.at());
                 assertEquals(Kind.NON_PROTECTION, kind(mod, harmless(mod.at())), mod.at());
             }
         }
         var trinkets = mod("trinkets", "Trinkets", "");
         assertEquals(Kind.NON_PROTECTION, kind(in("3.10.0", trinkets), harmless("trinkets@3.9.0", "trinkets@3.10.0")));
-        assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version 3.10.0, 3.9.0"), ModSurvey.judge(in("3.11.0", trinkets), harmless("trinkets@3.9.0", "trinkets@3.10.0")));
+        assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version 3.10.0, 3.9.0", "non-protection"), judge(in("3.11.0", trinkets), harmless("trinkets@3.9.0", "trinkets@3.10.0")));
         assertEquals(Kind.HIDDEN_ORES, kind(in("1.4.8", mod("antixray", "AntiXray", "")), Decisions.NONE));
         assertEquals(Kind.UNKNOWN, kind(in("1.4.9", mod("antixray", "AntiXray", "")), Decisions.NONE));
         // The version of NDO is the one that is running.
@@ -102,9 +121,9 @@ class ModSurveyTest {
     @Test void aVersionThatCannotBeReadIsNeverTrusted() {
         for (var version : Arrays.asList(null, "", " ", "${version}", "@VERSION@", "unspecified", "1.0 beta", "1.0,2.0", "1.*", "[1.0,2.0)", ">=1.0", "1".repeat(200))) {
             for (var id : List.of("sodium", "trinkets")) {
-                var mod = new Mod(id, version, "", "", false, null);
+                var mod = in(version, mod(id, "", ""));
                 var decisions = new Decisions(Set.of(), Set.of(id + "@" + version), Set.of(id + "@" + version), Set.of(id + "@" + version));
-                assertEquals(new Verdict(Kind.UNKNOWN, "its version cannot be read"), ModSurvey.judge(mod, decisions), mod.at());
+                assertEquals(new Verdict(Kind.UNKNOWN, "its version cannot be read", ""), judge(mod, decisions), mod.at());
                 assertFalse(ModSurvey.mayAsk(mod, decisions), mod.at());
             }
         }
@@ -115,13 +134,14 @@ class ModSurveyTest {
         assertTrue(ModSurvey.mayAsk(in("1.21.1-1.11.0", flan), Decisions.NONE));
         assertFalse(ModSurvey.mayAsk(in("1.21.1-1.11.1", flan), Decisions.NONE));
         assertFalse(ModSurvey.mayAsk(goml, Decisions.NONE));
-        var accepted = new Decisions(Set.of(), Set.of(), Set.of(), Set.of("goml@1.2.3", "flan@1.21.1-1.12.9"));
+        var accepted = providers("goml@1.2.3", "flan@1.21.1-1.12.9");
         assertTrue(ModSurvey.mayAsk(goml, accepted));
         assertFalse(ModSurvey.mayAsk(in("1.2.4", goml), accepted));
         assertTrue(ModSurvey.mayAsk(in("1.21.1-1.12.9", flan), accepted));
         // Neither list stands for the other.
         assertFalse(ModSurvey.mayAsk(mod("trinkets", "", ""), harmless("trinkets@1.2.3")));
-        assertEquals(Kind.UNKNOWN, kind(mod("trinkets", "", ""), new Decisions(Set.of(), Set.of(), Set.of(), Set.of("trinkets@1.2.3"))));
+        assertEquals(new Verdict(Kind.PROTECTION, "declared under providers for this version", ""), judge(mod("trinkets", "", ""), providers("trinkets@1.2.3")));
+        assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version 1.2.2", "non-protection"), judge(mod("trinkets", "", ""), providers("trinkets@1.2.2")));
         assertEquals(Kind.PROTECTION, kind(goml, accepted));
     }
     @Test void protectionModsAreFound() {
@@ -129,63 +149,118 @@ class ModSurveyTest {
         assertEquals(Kind.HIDDEN_ORES, kind(in("1.4.8", mod("antixray", "AntiXray", "This mod implements Papers 0367-Anti-Xray.patch!")), Decisions.NONE));
     }
     @Test void noProtectionIsVerifiedAsHarmless() {
-        for (var entry : ModSurvey.VERIFIED) {
+        for (var entry : TRUSTED) {
             assertTrue(entry.matches("[a-z0-9_-]+@\\S+"), entry);
             assertFalse(ModSurvey.KNOWN.contains(ModSurvey.id(entry)), entry);
-            if (!ModSurvey.id(entry).equals(ModSurvey.COMMON_API)) assertFalse(ModSurvey.describesProtection(new Mod(ModSurvey.id(entry), "1", "", "", false, null)), entry);
+            if (!ModSurvey.id(entry).equals(ModSurvey.COMMON_API)) assertFalse(ModSurvey.describesProtection(trusted(entry)), entry);
         }
         for (var id : ModSurvey.KNOWN) {
+            var claims = new Mod(id, "1", null, null, Set.of(), null, "");
             var everything = new Decisions(Set.of(), Set.of(id + "@1"), Set.of(id + "@1"), Set.of(id + "@1"));
-            assertEquals(Kind.PROTECTION, kind(new Mod(id, "1", null, null, false, null), everything), id);
-            assertEquals(Kind.PROTECTION, kind(new Mod(id, "1", null, null, true, SODIUM), Decisions.NONE), id);
+            assertEquals(Kind.PROTECTION, kind(claims, everything), id);
+            assertEquals(Kind.PROTECTION, kind(inside(SODIUM, claims), Decisions.NONE), id);
+            // A copy under another name says itself what it replaces.
+            var copy = standingFor(id, LIBRARY);
+            assertEquals(new Verdict(Kind.PROTECTION, "stands in for the claim mod " + id, ""), judge(copy, new Decisions(Set.of(), Set.of(copy.at()), Set.of(copy.at()), Set.of())), id);
         }
     }
     /** A list pasted from the log must not silence a mod that says it protects the world. That takes a line of its own. */
     @Test void aDescribedProtectionIsNotDeclaredHarmlessByAccident() {
         for (var mod : PROTECTION) assertEquals(Kind.PROTECTION, kind(mod, harmless(mod.at())), mod.id());
         var visitors = PROTECTION.getLast();
-        assertEquals("describes itself as a protection, which non-protection cannot overrule", ModSurvey.judge(visitors, harmless(visitors.at())).reason());
+        assertEquals("describes itself as a protection, which non-protection cannot overrule", judge(visitors, harmless(visitors.at())).reason());
         var overruled = new Decisions(Set.of(), Set.of(), Set.of(visitors.at()), Set.of());
         assertEquals(Kind.NON_PROTECTION, kind(visitors, overruled));
         // A verified mod can become a protection with an update.
         var grown = in("99", mod("lithium", "Lithium", "Now protects your land too"));
         assertEquals(Kind.PROTECTION, kind(grown, harmless(grown.at())));
-        assertEquals(new Verdict(Kind.PROTECTION, "describes itself as a protection, and non-protection-despite-description names only version 1.2.3"),
-            ModSurvey.judge(in("1.2.4", visitors), overruled));
+        assertEquals(new Verdict(Kind.PROTECTION, "describes itself as a protection, and non-protection-despite-description names only version 1.2.3", "non-protection-despite-description"),
+            judge(in("1.2.4", visitors), overruled));
     }
-    /** A mod can be packed inside another one. Only a library that starts no code follows the mod around it. */
-    @Test void onlyAPassiveLibraryNeedsNoDecision() throws Exception {
-        assertEquals(Kind.NON_PROTECTION, kind(inside(BUNDLE, true, mod("org_example_trees", "trees", "")), Decisions.NONE));
-        assertEquals(Kind.UNKNOWN, kind(inside(BUNDLE, false, mod("org_example_trees", "trees", "")), harmless(BUNDLE.at())));
-        assertEquals(Kind.PROTECTION, kind(inside(BUNDLE, true, mod("claim-api", "Claim API", "")), Decisions.NONE));
-        assertEquals(Kind.PROTECTION, kind(inside(BUNDLE, true, mod("org_example_trees", "trees", "")), new Decisions(Set.of("org_example_trees"), Set.of(), Set.of(), Set.of())));
-        var file = temp.resolve("fabric.mod.json");
-        var passive = "\"schemaVersion\": 1, \"id\": \"trees\", \"version\": \"1\", \"custom\": {\"fabric-loom:generated\": true}";
-        Files.writeString(file, "{" + passive + "}");
-        assertTrue(ModSurvey.passive(file));
-        for (var active : List.of("{" + passive + ", \"entrypoints\": {\"main\": [\"a.B\"]}}", "{" + passive + ", \"mixins\": [\"a.json\"]}",
-            "{" + passive + ", \"languageAdapters\": {\"a\": \"a.B\"}}", "{" + passive + ", \"something-new\": 1}",
-            "{\"id\": \"trees\", \"initializer\": \"a.B\"}", "{\"id\": \"trees\"}", "{\"schemaVersion\": \"x\"}", "{\"schemaVersion\": []}", "[]", "null", "", "{")) {
-            Files.writeString(file, active);
-            assertFalse(ModSurvey.passive(file), active);
+    /** Trust in a mod says nothing about what is packed inside it, however deep. */
+    @Test void aTrustedContainerDoesNotVouchForWhatItHolds() {
+        for (var container : List.of(BUNDLE, SODIUM, FABRIC_API, trusted("flan@1.21.1-1.11.0"))) {
+            var library = inside(container, LIBRARY); var deeper = inside(library, mod("org_example_leaves", "leaves", ""));
+            var known = container == BUNDLE ? harmless(BUNDLE.at()) : Decisions.NONE;
+            assertEquals(new Verdict(Kind.UNKNOWN, "nobody has classified it", "non-protection"), verdict(known, library, container, deeper), container.id());
+            assertEquals(new Verdict(Kind.UNKNOWN, "nobody has classified it", "non-protection"), verdict(harmless(BUNDLE.at(), LIBRARY.at()), deeper, library, container), container.id());
         }
-        assertFalse(ModSurvey.passive(temp.resolve("missing.json")));
+        // Nor does the library vouch for the mod around it.
+        assertEquals(Kind.UNKNOWN, verdict(harmless(LIBRARY.at()), BUNDLE, inside(BUNDLE, LIBRARY)).kind());
+        assertEquals(Kind.PROTECTION, verdict(harmless(BUNDLE.at()), inside(BUNDLE, mod("claim-api", "Claim API", "")), BUNDLE).kind());
     }
-    /** Fabric API holds fifty mods. An owner who accepts the file in a new version need not list them. */
-    @Test void knownPartsFollowTheFileThatHoldsThem() {
-        var api = in("0.116.20+1.21.1", mod("fabric-api", "Fabric API", "")); var part = inside(api, false, in("0.4.43+abc", mod("fabric-api-base", "Fabric API Base", "")));
-        assertEquals(Kind.UNKNOWN, kind(part, Decisions.NONE));
-        assertEquals(new Verdict(Kind.NON_PROTECTION, "part of fabric-api 0.116.20+1.21.1"), ModSurvey.judge(part, harmless(api.at())));
-        assertEquals(Kind.UNKNOWN, kind(part, harmless("fabric-api@0.116.21+1.21.1")));
-        assertEquals(Kind.UNKNOWN, kind(in("0.4.43+abc", mod("fabric-api-base", "", "")), harmless(api.at())));
+    @Test void aNestedLibraryIsTrustedByItsOwnLine() {
+        var library = inside(BUNDLE, LIBRARY); var both = harmless(BUNDLE.at(), LIBRARY.at());
+        assertEquals(new Verdict(Kind.NON_PROTECTION, "declared under non-protection for this version", ""), verdict(both, library, BUNDLE));
+        assertEquals(Kind.NON_PROTECTION, verdict(both, BUNDLE, library).kind());
+        // The line names one version, whatever the mod around it is.
+        assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version 1.2.3", "non-protection"), verdict(both, in("1.2.4", library), BUNDLE));
+        assertEquals(Kind.UNKNOWN, verdict(both, in("99", library), BUNDLE).kind());
+        assertEquals(new Verdict(Kind.PROTECTION, "declared under protection", ""), verdict(new Decisions(Set.of(LIBRARY.id()), Set.of(BUNDLE.at()), Set.of(), Set.of()), library, BUNDLE));
+    }
+    /** A box can hold another version of a mod that NDO knows. This was accepted as a part of the box. */
+    @Test void aKnownNameInsideATrustedContainerNeedsItsVersion() {
+        var box = harmless(BUNDLE.at());
+        for (var entry : TRUSTED) {
+            var known = inside(BUNDLE, trusted(entry)); var other = in("99", known);
+            assertEquals(new Verdict(Kind.UNKNOWN, "classified only for version " + known.version(), "non-protection"), verdict(box, other, BUNDLE), entry);
+            assertEquals(Kind.NON_PROTECTION, verdict(harmless(BUNDLE.at(), other.at()), other, BUNDLE).kind(), entry);
+            if (!known.id().equals(FABRIC_API.id())) assertEquals(Kind.NON_PROTECTION, verdict(box, known, BUNDLE, FABRIC_API).kind(), entry);
+        }
+        assertEquals("lithium@99", inside(BUNDLE, in("99", mod("lithium", "Lithium", ""))).at());
+    }
+    /** The loader starts only one of them, but NDO does not depend on that. */
+    @Test void twoModsWithOneIdAreBothRefused() {
+        var everything = harmless(LIBRARY.at(), "org_example_trees@2.0.0", BUNDLE.at(), "lithium@99", "other@1.2.3");
+        var refused = new Verdict(Kind.UNKNOWN, "more than one mod claims the id org_example_trees", "");
+        var first = inside(BUNDLE, LIBRARY);
+        for (var second : List.of(LIBRARY, in("2.0.0", inside(SODIUM, LIBRARY)), standingFor(LIBRARY.id(), mod("other", "", "")))) {
+            assertEquals(refused, verdict(everything, first, second, BUNDLE)); assertEquals(refused, verdict(everything, second, first, BUNDLE));
+            assertEquals(Kind.NON_PROTECTION, verdict(everything, BUNDLE, first, second).kind());
+        }
+        // Neither a verified mod nor a claim mod with a checked provider is an exception.
+        for (var known : List.of(trusted("lithium@0.15.4+mc1.21.1"), FABRIC_API, trusted(FabricApi.FILES.keySet().iterator().next()), mod("nihil", "NDO", ""), in("1.21.1-1.11.0", mod("flan", "Flan", ""))))
+            for (var second : List.of(inside(BUNDLE, in("99", known)), standingFor(known.id(), LIBRARY)))
+                assertEquals(new Verdict(Kind.UNKNOWN, "more than one mod claims the id " + known.id(), ""), verdict(everything, known, second, BUNDLE), known.id());
+        // Two mods that stand for a third one, which is not there.
+        assertEquals(Kind.UNKNOWN, verdict(everything, standingFor("third", LIBRARY), standingFor("third", mod("other", "", ""))).kind());
+        // A mod that names its own id twice claims it once. A refusal of the owner also holds for the other name.
+        assertEquals(Kind.NON_PROTECTION, verdict(everything, standingFor(LIBRARY.id(), LIBRARY)).kind());
+        assertEquals(Kind.NON_PROTECTION, kind(standingFor("indium", SODIUM), Decisions.NONE));
+        assertEquals(Kind.PROTECTION, kind(standingFor("indium", SODIUM), new Decisions(Set.of("indium"), Set.of(), Set.of(), Set.of())));
+        // The other name earns no trust.
+        assertEquals("nobody has classified it", judge(standingFor("lithium", LIBRARY), harmless("lithium@1.2.3")).reason());
+    }
+    /** The modules of Fabric API need no line, but only as the verified files and next to the file that holds them. */
+    @Test void onlyTheVerifiedFilesOfFabricApiNeedNoLine() {
+        assertEquals(50, FabricApi.FILES.size());
+        for (var entry : FabricApi.FILES.keySet()) {
+            var file = trusted(entry);
+            assertTrue(file.content().matches("[0-9a-f]{64}"), entry);
+            assertEquals(new Verdict(Kind.NON_PROTECTION, "verified in this version, file unchanged", ""), judge(file, Decisions.NONE), entry);
+            assertEquals(new Verdict(Kind.UNKNOWN, "its file is not the verified one of Fabric API", "non-protection"), judge(changed(file), Decisions.NONE), entry);
+            assertEquals(Kind.NON_PROTECTION, kind(changed(file), harmless(entry)), entry);
+            if (file.id().equals(FABRIC_API.id())) continue;
+            var missing = new Verdict(Kind.UNKNOWN, "the verified Fabric API that holds it is not installed", "non-protection");
+            assertEquals(missing, verdict(Decisions.NONE, inside(BUNDLE, file), BUNDLE), entry);
+            // A Fabric API that only calls itself so holds no verified module, even when the owner accepts it.
+            assertEquals(missing, verdict(harmless(FABRIC_API.at()), inside(FABRIC_API, file), changed(FABRIC_API)), entry);
+            var newer = in("0.116.20+1.21.1", FABRIC_API);
+            assertEquals(missing, verdict(harmless(newer.at()), inside(newer, file), newer), entry);
+        }
+        // The name and the place alone earn nothing.
+        assertEquals("nobody has classified it", judge(inside(FABRIC_API, mod("fabric-new-api-v1", "Fabric New API", "")), Decisions.NONE).reason());
+        assertEquals("nobody has classified it", judge(inside(FABRIC_API, LIBRARY), Decisions.NONE).reason());
+        // This module is not in the distributed file. Only the runs of the build install it.
+        assertEquals("nobody has classified it", judge(mod("fabric-gametest-api-v1", "", ""), Decisions.NONE).reason());
     }
     @Test void theOwnerDecidesExceptForKnownProtection() throws Exception {
         var file = temp.resolve("nihil-protection.properties");
         assertEquals(Decisions.NONE, ModSurvey.read(file));
-        Files.writeString(file, "# notes\nprotection = lithium , \nnon-protection=trinkets@3.10.0,trinkets@3.9.0,flan@1.2.3,antixray@1.4.9+1.21.1\n" +
+        Files.writeString(file, "# notes\nprotection = lithium , \nnon-protection=trinkets@3.10.0,trinkets@3.9.0,antixray@1.4.9+1.21.1\n" +
             "non-protection-despite-description = visitor_protection@1.2.3\nproviders=goml@1.12.0+1.21,flan@1.21.1-1.12.9\n");
         var decisions = ModSurvey.read(file);
-        assertEquals(new Decisions(Set.of("lithium"), Set.of("trinkets@3.10.0", "trinkets@3.9.0", "flan@1.2.3", "antixray@1.4.9+1.21.1"),
+        assertEquals(new Decisions(Set.of("lithium"), Set.of("trinkets@3.10.0", "trinkets@3.9.0", "antixray@1.4.9+1.21.1"),
             Set.of("visitor_protection@1.2.3"), Set.of("goml@1.12.0+1.21", "flan@1.21.1-1.12.9")), decisions);
         assertEquals(decisions, ModSurvey.read(file));
         // A refusal holds for every version, even a verified one.
@@ -207,7 +282,10 @@ class ModSurveyTest {
             // A version is needed, exactly one, and nothing that stands for several.
             "non-protection=create", "providers=goml", "non-protection-despite-description=create", "non-protection=create@", "non-protection=@1.0", "non-protection=create@*",
             "non-protection=create@1.*", "non-protection=create@>=1.0", "non-protection=create@[1.0,2.0)", "non-protection=create@1.0@2.0", "non-protection=create@latest",
-            "non-protection=create@${version}", "non-protection=create @1.0", "non-protection=create@ 1.0", "protection=estate@1.0")) {
+            "non-protection=create@${version}", "non-protection=create @1.0", "non-protection=create@ 1.0", "protection=estate@1.0",
+            // The same decision twice, two different ones about one mod, or one that nobody can make.
+            "non-protection=create@1.0,trinkets@1.0,create@1.0", "protection=estate,estate", "providers=goml@1.0, goml@1.0", "non-protection=create@1.0\nnon-protection-despite-description=create@1.0",
+            "non-protection=flan@1.21.1-1.11.0", "non-protection-despite-description=goml@1.0", "non-protection=trinkets@1.0,openpartiesandclaims@0.25.2")) {
             Files.writeString(file, content);
             assertThrows(IOException.class, () -> ModSurvey.read(file), content);
         }

@@ -109,7 +109,8 @@ public class ProtectionGameTest implements FabricGameTest {
             clears(helper, "A mod that nobody has classified", false, unknown),
             heals(helper, "A mod that nobody has classified", false, false, unknown),
             clears(helper, "An unknown mod next to a claim mod that answers", false, installation(Map.of("flan", Kind.PROTECTION, "stranger", Kind.UNKNOWN), List.of(OPEN), Set.of("flan"))),
-            clears(helper, "An unknown mod with a provider of its own", true, installation(Map.of("stranger", Kind.UNKNOWN), List.of(OPEN), Set.of("stranger"))),
+            // A provider can speak for a protection, but cannot vouch for a mod that nobody has classified.
+            clears(helper, "An unknown mod that a provider speaks for", false, installation(Map.of("stranger", Kind.UNKNOWN), List.of(OPEN), Set.of("stranger"))),
             clears(helper, "A claim mod without provider", false, silent),
             clears(helper, "A provider that speaks for another mod", false, installation(both, List.of(OPEN), Set.of("guard"))),
             clears(helper, "A provider that speaks for both", true, installation(both, List.of(OPEN), Set.of("guard", "flan"))),
@@ -180,7 +181,7 @@ public class ProtectionGameTest implements FabricGameTest {
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "real_mods")
     public void theInstalledModsDoNotStopManifestations(GameTestHelper helper) {
         var installed = withoutTestProvider();
-        for (var mod : List.of("minecraft", "java", "fabric-api", "nihil", "lithium", "ferritecore", ModSurvey.COMMON_API))
+        for (var mod : List.of("minecraft", "java", "fabric-api", "fabric-api-base", "fabricloader", "mixinextras", "nihil", "lithium", "ferritecore", "lingua_bib", "rtree-3i-lite-fabric", ModSurvey.COMMON_API))
             check(!installed.systems().containsKey(mod), mod + " is not trusted: " + explained(installed));
         within(installed, () -> {
             for (var operation : Operation.values())
@@ -188,7 +189,7 @@ public class ProtectionGameTest implements FabricGameTest {
         });
         var steps = new ArrayList<Runnable>(List.of(clears(helper, "The installed mods", true, installed), heals(helper, "The installed mods", true, false, installed)));
         if (loaded("lithium") && loaded("ferritecore")) steps.add(() -> {
-            check(trusts(installed, "lithium") && trusts(installed, "ferritecore"), "Missing trusted mods: " + explained(installed));
+            for (var mod : List.of("lithium", "ferritecore", "lingua_bib", "rtree-3i-lite-fabric")) check(trusts(installed, mod), mod + " is not trusted: " + explained(installed));
             LOGGER.info("Verified trusted mods {}", explained(installed));
         });
         // Trusted here only because the configuration of this server names it.
@@ -211,10 +212,12 @@ public class ProtectionGameTest implements FabricGameTest {
         if (!Stranger.EXPECTED) { helper.succeed(); return; }
         var found = Stranger.found;
         check(found.systems().get(Stranger.MOD) == Kind.UNKNOWN && !trusts(found, Stranger.MOD), "The unclassified mod was judged " + found.systems());
-        check(!found.systems().containsKey(Stranger.LIBRARY), "The library inside a mod needs no decision");
+        var unknown = new ArrayList<>(Stranger.PARTS.stream().map(ModSurvey::id).toList()); unknown.add("fabric-gametest-api-v1");
+        for (var mod : unknown) check(found.systems().get(mod) == Kind.UNKNOWN, mod + " was judged " + found.systems());
         check(Stranger.providersCreated == 0, "A provider that nobody checked was created");
+        var refused = new ArrayList<>(unknown); refused.add("nihil_test"); Collections.sort(refused);
         within(found, () -> {
-            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).equals(List.of(Stranger.MOD, "nihil_test")), "Wrong refusal: " + InfluenceProtection.uncovered(operation));
+            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).equals(refused), "Wrong refusal: " + InfluenceProtection.uncovered(operation));
         });
         inTurn(helper, List.of(clears(helper, "An unclassified mod", false, found), heals(helper, "An unclassified mod", false, false, found),
             repairs(helper, "a mod is unclassified", found), () -> LOGGER.info("Verified that an unclassified mod stops every manifestation")));

@@ -13,6 +13,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import java.util.Set;
 
 /** Server side of the client smoke test. Every method runs on the thread of the integrated server. */
 public final class ClientWorldCheck {
@@ -26,6 +27,9 @@ public final class ClientWorldCheck {
         var systems = InfluenceProtection.setup().systems();
         if (expected != null && (!FabricLoader.getInstance().isModLoaded(expected) || systems.containsKey(expected)))
             throw new IllegalStateException(expected + " is missing or was taken for a protection system");
+        // On a client the whole Fabric API is loaded, and all of it must be the verified files.
+        var files = InfluenceProtection.setup().mods().stream().filter(found -> found.verdict().reason().equals("verified in this version, file unchanged")).map(found -> found.mod().at()).toList();
+        if (!Set.copyOf(files).equals(FabricApi.FILES.keySet())) throw new IllegalStateException("Verified only these files of Fabric API: " + files);
         if (!systems.isEmpty()) throw new IllegalStateException("Unexpected protection systems " + systems);
         player.setGameMode(GameType.SURVIVAL);
         var world = player.serverLevel(); var altar = player.blockPosition().offset(3, 0, 0);

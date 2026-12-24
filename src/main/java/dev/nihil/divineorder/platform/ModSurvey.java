@@ -1,7 +1,5 @@
 package dev.nihil.divineorder.platform;
 
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -9,9 +7,13 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Decides how far each installed mod is trusted. A mod is trusted only on evidence: somebody read its source, or the
+ * Decides how far each loaded mod is trusted. A mod is trusted only on evidence: somebody read its source, or the
  * server owner answers for it. Evidence concerns one exact version, because an update can change what a mod does.
  * Saying nothing about protection is no evidence, so every other mod stays unknown, and an unknown mod is a refusal.
+ *
+ * <p>A mod packed inside another one is judged like all others. The mod around it does not vouch for it, and neither does
+ * its fabric.mod.json: a library that declares no code can still run, as a Java service, as a data pack or because
+ * another mod calls it.
  */
 final class ModSurvey {
     private ModSurvey() {}
@@ -22,24 +24,36 @@ final class ModSurvey {
         HIDDEN_ORES("hides ores"),
         /** Decides who may change an area. Until it answers, every manifestation is denied. */
         PROTECTION("protection"),
-        /** Nobody knows what it does. Until it answers or is declared, every manifestation is denied. */
+        /** Nobody knows what it does. Until the owner classifies it, every manifestation is denied, whoever answers for it. */
         UNKNOWN("unknown");
         final String words;
         Kind(String words) { this.words = words; }
     }
     /**
-     * One installed mod.
-     * @param library packed inside another mod, without any code that starts by itself
-     * @param container the mod whose file holds this one, or null
+     * One loaded mod.
+     * @param provides other ids that it claims to stand for
+     * @param container the mod whose file holds this one, as "id@version", or null. Only for the owner to find it
+     * @param content SHA-256 of its file, or nothing. Read only for the files that {@link FabricApi} lists
      */
-    record Mod(String id, String version, String name, String description, boolean library, Mod container) {
+    record Mod(String id, String version, String name, String description, Set<String> provides, String container, String content) {
         /** The way every list names a mod in one version. */
         String at() { return id + "@" + version; }
         /** Exactly the text that the owner can write. Anything else, such as an unfilled placeholder, is no version. */
         boolean readable() { return version != null && VERSION.matcher(version).matches(); }
+        /** All the ids that other mods can take it for. */
+        Set<String> ids() { var ids = new TreeSet<>(provides); ids.add(id); return ids; }
     }
-    /** @param reason in plain words, for the owner */
-    record Verdict(Kind kind, String reason) {}
+    /**
+     * @param reason in plain words, for the owner
+     * @param key where the owner can name this mod in this version to change the verdict, or nothing when no line can
+     */
+    record Verdict(Kind kind, String reason, String key) {
+        Verdict(Kind kind, String reason) { this(kind, reason, ""); }
+        /** Neither NDO nor a line of the owner can say which mod this is. */
+        boolean undecidable() { return kind == Kind.UNKNOWN && key.isEmpty(); }
+    }
+    /** One mod and why it stands where it stands. */
+    record Found(Mod mod, Verdict verdict) {}
     /**
      * What the server owner declared. Trust names a mod in one version, as in "some_mod@1.2.3".
      * @param protection ids alone, because a refusal holds for every version
@@ -62,32 +76,13 @@ final class ModSurvey {
     static final Set<String> PROVIDERS = Set.of("flan@1.21.1-1.11.0");
     /** Its description speaks of protection, but it only passes questions on to the claim mods that register with it. */
     static final String COMMON_API = "common-protection-api";
-    /** Mods that decide on no action of a player. An entry needs the source of that version and a run of the build next to it. */
+    /**
+     * Mods that decide on no action of a player. An entry needs the source of that version and a run of the build next to
+     * it. The files of Fabric API are in {@link FabricApi}.
+     */
     static final Set<String> VERIFIED = Set.of(("""
         sodium@0.6.13+mc1.21.1 lithium@0.15.4+mc1.21.1 ferritecore@7.0.2-hotfix common-protection-api@1.0.0
-        lingua_bib@1.21.1-1.0.0 fabricloader@0.20.1 mixinextras@0.5.5
-        fabric-api@0.116.19+1.21.1 fabric-api-base@0.4.42+6573ed8c19 fabric-api-lookup-api-v1@1.6.72+7b3d111d19
-        fabric-biome-api-v1@13.0.31+d527f9fd19 fabric-block-api-v1@1.1.0+0bc3503219 fabric-block-view-api-v2@1.0.11+ebb2264e19
-        fabric-blockrenderlayer-v1@1.1.52+0af3f5a719 fabric-client-tags-api-v1@1.2.1+1eb36c0719
-        fabric-command-api-v1@1.2.49+f71b366f19 fabric-command-api-v2@2.2.28+6ced4dd919 fabric-commands-v0@0.2.66+df3654b319
-        fabric-content-registries-v0@8.0.20+b559734419 fabric-convention-tags-v1@2.1.7+7f945d5b19
-        fabric-convention-tags-v2@2.12.0+c3656daa19 fabric-crash-report-info-v1@0.2.29+0af3f5a719
-        fabric-data-attachment-api-v1@1.4.8+5b36e0f719 fabric-data-generation-api-v1@20.3.2+7439032a19
-        fabric-dimensions-v1@4.0.1+65213ef819 fabric-entity-events-v1@1.8.0+2b27e0a419
-        fabric-events-interaction-v0@0.7.14+ba9dae0619 fabric-game-rule-api-v1@1.0.53+6ced4dd919
-        fabric-gametest-api-v1@2.0.6+6fc22b9919 fabric-item-api-v1@11.3.1+467044f319 fabric-item-group-api-v1@4.1.8+def88e3a19
-        fabric-key-binding-api-v1@1.0.47+0af3f5a719 fabric-keybindings-v0@0.2.45+df3654b319
-        fabric-lifecycle-events-v1@2.6.0+0865547519 fabric-loot-api-v2@3.0.16+3f89f5a519 fabric-loot-api-v3@1.0.4+3f89f5a519
-        fabric-message-api-v1@6.0.14+8aaf3aca19 fabric-model-loading-api-v1@2.1.0+b4d813fc19
-        fabric-networking-api-v1@4.3.1+d30f6a7919 fabric-object-builder-api-v1@15.2.2+40875a9319
-        fabric-particles-v1@4.0.2+6573ed8c19 fabric-recipe-api-v1@5.0.16+2475392c19 fabric-registry-sync-v0@5.3.2+e3eddc2119
-        fabric-renderer-api-v1@3.4.1+b4d813fc19 fabric-renderer-indigo@1.7.1+c705a49c19
-        fabric-renderer-registries-v1@3.2.71+df3654b319 fabric-rendering-data-attachment-v1@0.3.49+73761d2e19
-        fabric-rendering-fluids-v1@3.1.6+1daea21519 fabric-rendering-v0@1.1.74+df3654b319 fabric-rendering-v1@5.2.1+f44c2eea19
-        fabric-resource-conditions-api-v1@4.4.0+7439032a19 fabric-resource-loader-v0@1.3.2+c57a902519
-        fabric-screen-api-v1@2.0.26+639b4c0719 fabric-screen-handler-api-v1@1.3.91+b559734419
-        fabric-sound-api-v1@1.0.23+6573ed8c19 fabric-tag-api-v1@1.3.1+1eb36c0719 fabric-transfer-api-v1@5.4.5+9eaf054019
-        fabric-transitive-access-wideners-v1@6.2.0+45b9699719""").strip().split("\\s+"));
+        lingua_bib@1.21.1-1.0.0 rtree-3i-lite-fabric@0.3.0 fabricloader@0.20.1 mixinextras@0.5.5""").strip().split("\\s+"));
     private static final Pattern NAME = Pattern.compile("\\b(\\w*claims|claim|claiming|\\w*protect\\w*|factions?|\\w*grief\\w*)\\b");
     private static final String LAND = "(land|chunks?|regions?|areas?|territor\\w+|bases?|builds?|creations?|spawn|plots?)";
     private static final Pattern DESCRIPTION = Pattern.compile("\\b" + LAND + "\\W+(claim|protect)\\w*|\\bworld protect\\w*|" +
@@ -95,20 +90,33 @@ final class ModSurvey {
         "\\bclaiming mod\\b|\\b(anti\\W?)?grief\\w*");
     private static final Pattern ID = Pattern.compile("[a-z][a-z0-9-_]{1,63}");
     private static final Pattern VERSION = Pattern.compile("(?=.*[0-9])[0-9A-Za-z][0-9A-Za-z.+_~-]{0,127}");
-    private static final String PROTECTION_KEY = "protection", HARMLESS_KEY = "non-protection",
+    static final String PROTECTION_KEY = "protection", HARMLESS_KEY = "non-protection",
         OVERRULE_KEY = "non-protection-despite-description", PROVIDERS_KEY = "providers";
-    /** Entries of fabric.mod.json that cannot start code or change a class. */
-    private static final Set<String> PASSIVE = Set.of("schemaVersion", "id", "version", "provides", "environment", "jars", "depends",
-        "recommends", "suggests", "conflicts", "breaks", "name", "description", "authors", "contributors", "contact", "license", "icon", "custom");
 
-    static Verdict judge(Mod mod, Decisions decisions) {
+    /**
+     * Judges every loaded mod by itself. Together they matter in two ways only: no two may claim the same id, and the
+     * modules of Fabric API need the Fabric API that was verified.
+     */
+    static List<Found> judge(List<Mod> mods, Decisions decisions) {
+        var claims = new HashMap<String, Integer>();
+        for (var mod : mods) for (var id : mod.ids()) claims.merge(id, 1, Integer::sum);
+        boolean fabricApi = mods.stream().anyMatch(FabricApi::distributed);
+        return mods.stream().map(mod -> {
+            var shared = mod.ids(); shared.removeIf(id -> claims.get(id) == 1);
+            return new Found(mod, shared.isEmpty() ? judge(mod, decisions, fabricApi)
+                : new Verdict(Kind.UNKNOWN, "more than one mod claims the id " + String.join(", ", shared)));
+        }).toList();
+    }
+    private static Verdict judge(Mod mod, Decisions decisions, boolean fabricApi) {
         if (KNOWN.contains(mod.id())) return new Verdict(Kind.PROTECTION, "a known claim mod");
-        if (decisions.protection().contains(mod.id())) return new Verdict(Kind.PROTECTION, "declared under " + PROTECTION_KEY);
+        for (var other : mod.provides()) if (KNOWN.contains(other)) return new Verdict(Kind.PROTECTION, "stands in for the claim mod " + other);
+        if (!Collections.disjoint(mod.ids(), decisions.protection())) return new Verdict(Kind.PROTECTION, "declared under " + PROTECTION_KEY);
         if (mod.id().equals("nihil")) return new Verdict(Kind.NON_PROTECTION, "NDO itself");
-        var verified = versions(mod.id(), VERIFIED); var declared = versions(mod.id(), decisions.nonProtection());
+        var declared = versions(mod.id(), decisions.nonProtection()); boolean file = FabricApi.FILES.containsKey(mod.at());
         boolean described = !mod.id().equals(COMMON_API) && describesProtection(mod);
         if (mod.readable()) {
             if (VERIFIED.contains(mod.at())) return new Verdict(Kind.NON_PROTECTION, "verified in this version");
+            if (file && fabricApi && FabricApi.unchanged(mod)) return new Verdict(Kind.NON_PROTECTION, "verified in this version, file unchanged");
             if (decisions.despiteDescription().contains(mod.at())) return new Verdict(Kind.NON_PROTECTION, "declared under " + OVERRULE_KEY + " for this version");
             if (!described && declared.contains(mod.version())) return new Verdict(Kind.NON_PROTECTION, "declared under " + HARMLESS_KEY + " for this version");
             if (ORE_HIDING.contains(mod.at())) return new Verdict(Kind.HIDDEN_ORES, "verified in this version");
@@ -116,15 +124,15 @@ final class ModSurvey {
         var overruled = versions(mod.id(), decisions.despiteDescription());
         if (described) return new Verdict(Kind.PROTECTION, "describes itself as a protection" +
             (!overruled.isEmpty() ? ", and " + OVERRULE_KEY + " names only version " + String.join(", ", overruled)
-                : declared.isEmpty() ? "" : ", which " + HARMLESS_KEY + " cannot overrule"));
-        // Its code runs only when another mod calls it, and that mod is judged by itself.
-        if (mod.library()) return new Verdict(Kind.NON_PROTECTION, "a library that starts no code");
-        // A file trusted in one version is trusted with its known parts. Fabric API alone has fifty of them.
-        if (!verified.isEmpty() && mod.container() != null && judge(mod.container(), decisions).kind() == Kind.NON_PROTECTION)
-            return new Verdict(Kind.NON_PROTECTION, "part of " + mod.container().id() + " " + mod.container().version());
+                : declared.isEmpty() ? "" : ", which " + HARMLESS_KEY + " cannot overrule"), mod.readable() ? OVERRULE_KEY : "");
         if (!mod.readable()) return new Verdict(Kind.UNKNOWN, "its version cannot be read");
-        var other = new TreeSet<>(verified); other.addAll(declared); other.addAll(overruled); other.addAll(versions(mod.id(), ORE_HIDING));
-        return new Verdict(Kind.UNKNOWN, other.isEmpty() ? "nobody has classified it" : "classified only for version " + String.join(", ", other));
+        // Whoever answers questions about protection is one. It denies until it really answers.
+        if (mayAsk(mod, decisions)) return new Verdict(Kind.PROTECTION, "declared under " + PROVIDERS_KEY + " for this version");
+        if (file) return new Verdict(Kind.UNKNOWN, FabricApi.unchanged(mod) ? "the verified Fabric API that holds it is not installed"
+            : "its file is not the verified one of Fabric API", HARMLESS_KEY);
+        var other = new TreeSet<>(declared); other.addAll(overruled);
+        for (var list : List.of(VERIFIED, FabricApi.FILES.keySet(), ORE_HIDING, PROVIDERS, decisions.providers())) other.addAll(versions(mod.id(), list));
+        return new Verdict(Kind.UNKNOWN, other.isEmpty() ? "nobody has classified it" : "classified only for version " + String.join(", ", other), HARMLESS_KEY);
     }
     /** Whether NDO may run the provider of a mod on the server thread, where nobody can stop it. */
     static boolean mayAsk(Mod mod, Decisions decisions) {
@@ -142,13 +150,6 @@ final class ModSurvey {
     }
     private static String words(String text) {
         return text == null ? "" : text.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' ');
-    }
-    /** Whether a mod declares nothing but data about itself. Anything unexpected in the file counts as active. */
-    static boolean passive(Path metadata) {
-        try (var in = Files.newBufferedReader(metadata)) {
-            var json = JsonParser.parseReader(in).getAsJsonObject();
-            return json.has("schemaVersion") && json.get("schemaVersion").getAsInt() == 1 && PASSIVE.containsAll(json.keySet());
-        } catch (IOException | JsonParseException | IllegalStateException | UnsupportedOperationException | NumberFormatException unreadable) { return false; }
     }
     /**
      * Reads the four lists. A file with a mistake is refused as a whole, because a line that means something else than
@@ -170,8 +171,12 @@ final class ModSurvey {
         if (!unknown.isEmpty()) throw new IOException("Unknown keys in " + file + ": " + unknown);
         var decisions = new Decisions(entries(file, values, PROTECTION_KEY), entries(file, values, HARMLESS_KEY),
             entries(file, values, OVERRULE_KEY), entries(file, values, PROVIDERS_KEY));
-        for (var harmless : List.of(decisions.nonProtection(), decisions.despiteDescription())) for (var entry : harmless)
+        for (var harmless : List.of(decisions.nonProtection(), decisions.despiteDescription())) for (var entry : harmless) {
             if (decisions.protection().contains(id(entry))) throw new IOException("Both a protection and none in " + file + ": " + id(entry));
+            if (KNOWN.contains(id(entry))) throw new IOException("A known claim mod cannot be declared harmless, as in " + file + ": " + entry);
+        }
+        for (var entry : decisions.nonProtection())
+            if (decisions.despiteDescription().contains(entry)) throw new IOException("Declared harmless in two ways in " + file + ": " + entry);
         return decisions;
     }
     private static Set<String> entries(Path file, Properties values, String key) throws IOException {
@@ -183,7 +188,7 @@ final class ModSurvey {
             var words = entry.split("@", -1); boolean versioned = !key.equals(PROTECTION_KEY);
             if (words.length != (versioned ? 2 : 1) || !ID.matcher(words[0]).matches() || versioned && !VERSION.matcher(words[1]).matches())
                 throw new IOException("In " + file + " the key " + key + " takes " + (versioned ? "id@version" : "ids without a version") + ", not " + entry);
-            entries.add(entry);
+            if (!entries.add(entry)) throw new IOException("In " + file + " the key " + key + " names " + entry + " twice");
         }
         return Collections.unmodifiableSet(entries);
     }

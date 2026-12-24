@@ -31,16 +31,14 @@ public final class ReligionCommands {
                 if (p != null) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.area",
                     ReligionText.text(enabled ? "message.nihil.influence.enabled" : "message.nihil.influence.disabled")), false);
                 var setup = InfluenceProtection.setup();
-                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.trusted",
-                    setup.trusted().isEmpty() ? "-" : String.join(", ", setup.trusted().stream().map(InfluenceProtection::explain).toList())), false);
-                for (var found : setup.mods()) if (found.verdict().kind() != ModSurvey.Kind.NON_PROTECTION)
-                    ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mod", InfluenceProtection.explain(found)), false);
-                var silent = InfluenceProtection.silent();
-                var unknown = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK, ModSurvey.Kind.UNKNOWN);
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mods", setup.mods().size()), false);
+                for (var found : setup.mods()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mod", InfluenceProtection.explain(found)), false);
+                var silent = InfluenceProtection.silent(); var unknown = InfluenceProtection.unclassified(); var undecidable = InfluenceProtection.undecidable();
                 var silentOres = InfluenceProtection.uncovered(WorldProtection.Operation.REVEAL);
                 boolean denied = !InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK).isEmpty();
                 if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", InfluenceProtection.entries(silent), InfluenceProtection.CONFIG), false);
-                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", InfluenceProtection.CONFIG, InfluenceProtection.entries(unknown)), false);
+                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", InfluenceProtection.CONFIG, String.join(",", unknown)), false);
+                if (!undecidable.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.undecidable", InfluenceProtection.CONFIG, String.join("; ", undecidable)), false);
                 if (!denied && !silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
                 boolean paused = InfluenceProtection.paused(ctx.getSource().getServer());
                 if (paused) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.paused"), false);

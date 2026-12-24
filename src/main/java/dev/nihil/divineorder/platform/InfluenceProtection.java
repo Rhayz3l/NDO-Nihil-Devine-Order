@@ -22,7 +22,8 @@ import java.util.*;
 /**
  * Decides whether a manifestation may touch a place. Vanilla, the area opened by an operator and every provider must
  * agree. A protection system that nobody can ask, or a mod that nobody has classified, makes the answer unknown, and
- * unknown is a refusal. The mods and the owner's file are read once, while the game starts.
+ * unknown is a refusal. This holds for mods packed inside other mods too. The mods and the owner's file are read once,
+ * while the game starts.
  *
  * <p>Providers run on the server thread, and nothing can stop a call that does not return. A second thread would not
  * help: reading a block there waits for the server thread, which would be waiting for the answer, and an abandoned
@@ -41,19 +42,16 @@ public final class InfluenceProtection {
     private static long spent;
     private static final Set<String> reported = new HashSet<>();
     private static final Map<Class<?>, String> authors = new HashMap<>();
-    /** One installed mod and why it stands where it stands. */
-    record Found(Mod mod, Verdict verdict) {}
     /**
      * What stands between a manifestation and the world.
      * @param systems every mod that is not known to protect nothing, by mod id
      * @param answered the systems that one of the providers speaks for
      * @param commonApi whether claim mods can also answer through the Common Protection API
      * @param askable the mods whose providers may be called, as "id@version"
-     * @param mods all installed mods, for the owner
+     * @param mods every loaded mod, also those packed inside another one, with the trusted ones first
      */
     record Setup(Map<String, Kind> systems, List<WorldProtection> providers, Set<String> answered, boolean commonApi, Set<String> askable, List<Found> mods) {
-        /** The mods that protect nothing, without those packed inside another mod. */
-        List<Found> trusted() { return mods.stream().filter(m -> m.verdict().kind() == Kind.NON_PROTECTION && m.mod().container() == null).toList(); }
+        List<Found> trusted() { return mods.stream().filter(m -> m.verdict().kind() == Kind.NON_PROTECTION).toList(); }
     }
     private static Setup setup = new Setup(Map.of(), List.of(), Set.of(), false, Set.of(), List.of());
 
@@ -63,13 +61,15 @@ public final class InfluenceProtection {
         // Claim mods register while the game loads, so the result is reported when all of them had the chance.
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             setup(setup);
-            LOGGER.info("NDO: mods that protect nothing: {}", String.join(", ", setup.trusted().stream().map(InfluenceProtection::explain).toList()));
+            LOGGER.info("NDO: mods that protect nothing: {}", String.join(", ", setup.trusted().stream()
+                .map(found -> found.mod().at() + (found.mod().container() == null ? "" : " inside " + found.mod().container())).toList()));
             for (var found : setup.mods()) if (found.verdict().kind() != Kind.NON_PROTECTION) LOGGER.info("NDO: {}", explain(found));
-            var silent = silent(); var unknown = uncovered(Operation.BLOCK, Kind.UNKNOWN);
+            var silent = silent(); var unknown = unclassified(); var undecidable = undecidable();
             if (!silent.isEmpty()) LOGGER.warn("NDO: every manifestation is denied, because NDO cannot ask {}. Only a provider that was checked to answer " +
                 "without waiting is asked. If you have checked one, name its mod under providers in config/{} and restart", entries(silent), CONFIG);
             if (!unknown.isEmpty()) LOGGER.warn("NDO: every manifestation is denied, because nobody has classified these mods in this version. Check each of them, " +
-                "name those that protect nothing in config/{} and restart: non-protection={}", CONFIG, entries(unknown));
+                "name those that protect nothing in config/{} and restart: non-protection={}", CONFIG, String.join(",", unknown));
+            if (!undecidable.isEmpty()) LOGGER.warn("NDO: every manifestation is denied, and no line in config/{} can change that: {}", CONFIG, String.join("; ", undecidable));
         });
     }
     /** Reads what is installed and what the owner declared. Nothing changes later: the file is read again only at the next start. */
@@ -79,19 +79,22 @@ public final class InfluenceProtection {
         try { decisions = ModSurvey.read(file); }
         catch (IOException failure) {
             LOGGER.error("NDO: {} cannot be used, so every manifestation is denied", file, failure);
-            mods.add(new Found(new Mod(CONFIG, "", CONFIG, "", false, null), new Verdict(Kind.PROTECTION, "cannot be used, so every manifestation is denied: " + failure.getMessage())));
+            mods.add(new Found(new Mod(CONFIG, "", CONFIG, "", Set.of(), null, ""), new Verdict(Kind.PROTECTION, "cannot be used, so every manifestation is denied: " + failure.getMessage())));
         }
-        warn(loader, decisions);
+        // The loader lists what it loaded, packed inside another mod or not. Minecraft and Java themselves are no mods.
+        var loaded = loader.getAllMods().stream().filter(mod -> !mod.getMetadata().getType().equals("builtin")).map(InfluenceProtection::describe).toList();
+        warn(loaded, decisions);
         var declaring = new ArrayList<>(loader.getEntrypointContainers("nihil:protection", WorldProtection.class));
-        for (var container : loader.getAllMods()) {
-            // Minecraft and Java themselves.
-            if (container.getMetadata().getType().equals("builtin")) continue;
-            var mod = describe(container); var verdict = ModSurvey.judge(mod, decisions);
-            if (ModSurvey.mayAsk(mod, decisions)) askable.add(mod.at());
-            if (verdict.kind() != Kind.PROTECTION && declaring.stream().anyMatch(entry -> id(entry).equals(mod.id())))
-                verdict = new Verdict(Kind.PROTECTION, "brings a provider for NDO" + (askable.contains(mod.at()) ? "" : ", which nobody has checked in this version"));
+        for (var found : ModSurvey.judge(loaded, decisions)) {
+            var mod = found.mod(); var verdict = found.verdict();
+            boolean asked = !verdict.undecidable() && ModSurvey.mayAsk(mod, decisions);
+            if (asked) askable.add(mod.at());
+            if (!verdict.undecidable() && declaring.stream().anyMatch(entry -> id(entry).equals(mod.id())))
+                verdict = new Verdict(Kind.PROTECTION, verdict.kind() == Kind.PROTECTION ? verdict.reason() :
+                    "brings a provider for NDO" + (asked ? "" : ", which nobody has checked in this version"), asked ? "" : ModSurvey.PROVIDERS_KEY);
             mods.add(new Found(mod, verdict));
         }
+        mods.sort(Comparator.comparing(found -> found.verdict().kind() != Kind.NON_PROTECTION));
         var systems = new TreeMap<String, Kind>();
         for (var found : mods) if (found.verdict().kind() != Kind.NON_PROTECTION) systems.put(found.mod().id(), found.verdict().kind());
         var providers = new ArrayList<WorldProtection>(); var answered = new HashSet<String>();
@@ -106,39 +109,54 @@ public final class InfluenceProtection {
                 systems.put("provider of " + id(entry), Kind.PROTECTION);
             }
         }
-        boolean commonApi = loader.isModLoaded(ModSurvey.COMMON_API) && !systems.containsKey(ModSurvey.COMMON_API);
+        // The mod itself, not one that only claims its id.
+        boolean commonApi = mods.stream().anyMatch(found -> found.mod().id().equals(ModSurvey.COMMON_API) && found.verdict().kind() == Kind.NON_PROTECTION);
         if (commonApi) providers.add(new CommonProtectionBridge());
         return new Setup(Collections.unmodifiableMap(systems), List.copyOf(providers), Set.copyOf(answered), commonApi, Collections.unmodifiableSet(askable), List.copyOf(mods));
     }
     private static String id(EntrypointContainer<?> entry) { return entry.getProvider().getMetadata().getId(); }
     /** Lines of the file that change nothing, so that the owner does not count on them. */
-    private static void warn(FabricLoader loader, Decisions decisions) {
+    private static void warn(List<Mod> loaded, Decisions decisions) {
         for (var list : List.of(decisions.protection(), decisions.nonProtection(), decisions.despiteDescription(), decisions.providers())) for (var entry : list) {
-            var id = ModSurvey.id(entry); var installed = loader.getModContainer(id).map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null);
-            if (installed == null) LOGGER.warn("NDO: {} names {}, which is not installed", CONFIG, entry);
-            else if (!entry.equals(id) && !entry.equals(id + "@" + installed)) LOGGER.warn("NDO: {} names {}, but version {} is installed, so the line has no effect", CONFIG, entry, installed);
-            if (ModSurvey.KNOWN.contains(id) && list != decisions.protection() && list != decisions.providers()) LOGGER.warn("NDO: {} protects the world and cannot be declared otherwise", id);
+            var id = ModSurvey.id(entry); var installed = loaded.stream().filter(mod -> mod.id().equals(id)).map(Mod::version).toList();
+            if (installed.isEmpty() && loaded.stream().noneMatch(mod -> list == decisions.protection() && mod.ids().contains(id))) LOGGER.warn("NDO: {} names {}, which is not installed", CONFIG, entry);
+            else if (!entry.equals(id) && installed.stream().noneMatch(version -> entry.equals(id + "@" + version)))
+                LOGGER.warn("NDO: {} names {}, but version {} is installed, so the line has no effect", CONFIG, entry, String.join(", ", installed));
         }
     }
-    private static Mod describe(ModContainer container) { return describe(container, 4); }
-    /** The loader names the outer mod by its id alone, so a file that contains its own id would never end. */
-    private static Mod describe(ModContainer container, int depth) {
-        var mod = container.getMetadata(); var outer = depth == 0 ? Optional.<ModContainer>empty() : container.getContainingMod();
-        boolean library = outer.isPresent() && container.findPath("fabric.mod.json").map(ModSurvey::passive).orElse(false);
-        return new Mod(mod.getId(), mod.getVersion().getFriendlyString(), mod.getName(), mod.getDescription(), library, outer.map(around -> describe(around, depth - 1)).orElse(null));
+    private static String at(ModContainer container) { return container.getMetadata().getId() + "@" + container.getMetadata().getVersion().getFriendlyString(); }
+    /** When several mods hold the same file, the loader names one of them. No verdict depends on which. */
+    private static Mod describe(ModContainer container) {
+        var mod = container.getMetadata();
+        return new Mod(mod.getId(), mod.getVersion().getFriendlyString(), mod.getName(), mod.getDescription(), Set.copyOf(mod.getProvides()),
+            container.getContainingMod().map(InfluenceProtection::at).orElse(null),
+            FabricApi.FILES.containsKey(at(container)) ? FabricApi.content(container.getRootPaths()) : "");
     }
-    /** One mod in plain words: its version, its group, the reason, and whether anybody answers for it. */
+    /**
+     * One mod with everything that decides about it: id and version, where it comes from, its group, whether it is
+     * trusted, the reason, and the line that would change this if the owner has checked it.
+     */
     static String explain(Found found) {
         var kind = found.verdict().kind(); var mod = found.mod();
         if (mod.id().equals(CONFIG)) return CONFIG + " " + found.verdict().reason();
-        if (kind == Kind.NON_PROTECTION) return mod.id() + " " + mod.version() + " (" + found.verdict().reason() + ")";
-        return mod.id() + " " + mod.version() + " (" + kind.words + ": " + found.verdict().reason() +
-            (uncovered(Operation.REVEAL).contains(mod.id()) ? ", no checked provider answers for it)" : ", a checked provider answers for it)");
+        long parts = setup.mods().stream().filter(other -> mod.at().equals(other.mod().container())).count();
+        boolean denied = uncovered(Operation.REVEAL).contains(mod.id());
+        // A claim mod registers in the Common Protection API while the game loads, so this is not known before.
+        var key = !denied ? "" : !setup.askable().contains(mod.at()) && kind == Kind.PROTECTION && registered(mod) ? ModSurvey.PROVIDERS_KEY : found.verdict().key();
+        return String.join(" | ", mod.at(), (mod.container() == null ? "installed by itself" : "inside " + mod.container()) + (parts == 0 ? "" : ", holds " + parts),
+            kind.words, kind == Kind.NON_PROTECTION ? "trusted" : !denied ? "a checked provider decides" : kind == Kind.HIDDEN_ORES ? "denies ore reveals" : "denied",
+            found.verdict().reason()) + (key.isEmpty() ? "" : " | once checked: " + key + "=" + mod.at());
+    }
+    /** Whether this very mod registered a provider in the Common Protection API. */
+    private static boolean registered(Mod mod) {
+        if (setup.commonApi()) try { return CommonProtectionBridge.registered().values().stream().anyMatch(code -> author(code).equals(mod.at())); }
+        catch (Exception | LinkageError | AssertionError | StackOverflowError failure) { return false; }
+        return false;
     }
     /** The given mods as the owner has to write them. */
     static String entries(List<String> ids) {
         return String.join(",", ids.stream().map(id -> setup.mods().stream().map(Found::mod).filter(mod -> mod.id().equals(id))
-            .map(mod -> mod.readable() ? mod.at() : id + " (no readable version)").findFirst().orElse(id)).toList());
+            .map(Mod::at).findFirst().orElse(id)).toList());
     }
     static Setup setup() { return setup; }
     /** Starts without a memory of earlier answers. Tests describe other installations than their own. */
@@ -146,6 +164,10 @@ public final class InfluenceProtection {
 
     /** What nobody can ask, apart from a file with a mistake, which has a line of its own. */
     static List<String> silent() { return uncovered(Operation.BLOCK, Kind.PROTECTION).stream().filter(id -> !id.equals(CONFIG)).toList(); }
+    /** The unknown mods that the owner can classify, the way the file needs them. */
+    static List<String> unclassified() { return setup.mods().stream().filter(found -> found.verdict().key().equals(ModSurvey.HARMLESS_KEY)).map(found -> found.mod().at()).toList(); }
+    /** The mods that no line can classify, with the reason. */
+    static List<String> undecidable() { return setup.mods().stream().filter(found -> found.verdict().undecidable()).map(found -> found.mod().at() + ", " + found.verdict().reason()).toList(); }
     /** Mods that could have a say in this operation and that nobody can ask. While there is one, the answer is no. */
     static List<String> uncovered(Operation operation) { return uncovered(operation, null); }
     /** @param only the kind to look for, or null for all */
@@ -160,7 +182,8 @@ public final class InfluenceProtection {
             });
         } catch (Exception | LinkageError | AssertionError | StackOverflowError failure) { answered.clear(); refused.add(ModSurvey.COMMON_API); }
         setup.systems().forEach((id, kind) -> {
-            if ((only == null || kind == only) && (kind != Kind.HIDDEN_ORES || operation == Operation.REVEAL) && !answered.contains(id)) refused.add(id);
+            // A provider can speak for a known protection. It cannot vouch for a mod that nobody has classified.
+            if ((only == null || kind == only) && (kind != Kind.HIDDEN_ORES || operation == Operation.REVEAL) && (kind == Kind.UNKNOWN || !answered.contains(id))) refused.add(id);
         });
         return List.copyOf(refused);
     }
@@ -169,7 +192,7 @@ public final class InfluenceProtection {
         return authors.computeIfAbsent(code, c -> {
             var path = c.getName().replace('.', '/') + ".class";
             var holders = FabricLoader.getInstance().getAllMods().stream().filter(mod -> mod.findPath(path).isPresent()).toList();
-            return holders.size() == 1 ? describe(holders.getFirst()).at() : "";
+            return holders.size() == 1 ? at(holders.getFirst()) : "";
         });
     }
     /** Whether a late answer has closed manifestations for the moment. */
