@@ -1,9 +1,7 @@
 package dev.nihil.divineorder.platform;
 
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.minecraft.resources.ResourceLocation;
 import java.util.List;
 
 /** Keeps what NDO found on a server without configuration, then writes the lines that let the tests of everything else run. */
@@ -15,10 +13,7 @@ public final class Stranger implements ModInitializer {
     static InfluenceProtection.Setup found;
     static int providersCreated;
     @Override public void onInitialize() {
-        // NDO restores its data in the same event, so this comes in a later phase.
-        var late = ResourceLocation.fromNamespaceAndPath("nihil_test", "late");
-        ServerLifecycleEvents.SERVER_STARTED.addPhaseOrdering(Event.DEFAULT_PHASE, late);
-        ServerLifecycleEvents.SERVER_STARTED.register(late, InfluenceGameTest::remember);
+        RestartCheck.register();
         if (EXPECTED) ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             found = InfluenceProtection.setup(); providersCreated = TestProtection.created;
             InfluenceProtection.setup(TrustGameTest.survey(TrustGameTest.accepted()));
