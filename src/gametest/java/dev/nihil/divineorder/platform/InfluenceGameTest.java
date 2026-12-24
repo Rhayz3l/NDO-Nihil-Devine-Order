@@ -535,7 +535,7 @@ public class InfluenceGameTest implements FabricGameTest {
             var lost = new ArrayList<>(left); lost.removeAll(restored); var added = new ArrayList<>(restored); added.removeAll(left);
             check(left.equals(restored), "The restart changed the consequences: lost " + lost + ", added " + added);
             // The equality would prove little if one of the kinds were missing on both sides.
-            for (var part : List.of("mark " + RestartCheck.LATE + " " + MarkType.CURSE_PTAH, "relation " + new Pair(Divinity.ERIS, Divinity.AETHON), "reputation " + new Reputation.Key(marker, village)))
+            for (var part : List.of("mark " + RestartCheck.LATE + " " + MarkType.CURSE_PTAH, "relation " + new DivineRelations.Pair(Divinity.ERIS, Divinity.AETHON), "reputation " + new Reputation.Key(marker, village)))
                 check(left.stream().anyMatch(line -> line.startsWith(part + " ")), "Nothing to restore: " + part);
             var event = new DivineEvent.Key(DivineEvent.Type.ASCENDANCY, Divinity.PTAH, null).toString();
             check(left.stream().anyMatch(line -> line.startsWith("event ") && line.contains(event)), "Nothing to restore: " + event);
