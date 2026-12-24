@@ -76,8 +76,8 @@ public class TrustGameTest implements FabricGameTest {
             var old = survey("providers=nihil_test@0.1.9\nnon-protection=nihil_stranger@0.9.0");
             check(old.providers().stream().noneMatch(TestProtection.class::isInstance), "A provider was accepted in the wrong version");
             check(reason(old, "nihil_test").equals("brings a provider for NDO, which nobody has checked in this version"), "Wrong reason: " + reason(old, "nihil_test"));
-            within(old, () -> shows(server, "nihil_test 0.2.0 (protection: brings a provider for NDO, which nobody has checked in this version, no provider answers for it)", "cannot ask nihil_test@0.2.0"));
-            if (stranger) within(old, () -> shows(server, "nihil_stranger 1.0.0 (unknown: classified only for version 0.9.0, no provider answers for it)", "non-protection=nihil_stranger@1.0.0"));
+            within(old, () -> shows(server, "nihil_test 0.2.0 (protection: brings a provider for NDO, which nobody has checked in this version, no checked provider answers for it)", "cannot ask nihil_test@0.2.0"));
+            if (stranger) within(old, () -> shows(server, "nihil_stranger 1.0.0 (unknown: classified only for version 0.9.0, no checked provider answers for it)", "non-protection=nihil_stranger@1.0.0"));
             within(survey("non-protection=*"), () -> shows(server, InfluenceProtection.CONFIG + " cannot be used, so every manifestation is denied", "takes id@version, not *"));
             LOGGER.info("Verified trust in one version only");
         });
@@ -87,10 +87,12 @@ public class TrustGameTest implements FabricGameTest {
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "status")
     public void theStatusNamesVersionsAndReasons(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        shows(server, "fabric-api 0.116.19+1.21.1 (protects nothing: verified in this version)", "nihil 0.2.0 (protects nothing: NDO itself)",
-            "nihil_test 0.2.0 (protection: brings a provider for NDO, a provider answers for it)");
-        if (FabricLoader.getInstance().isModLoaded("flan")) shows(server, "flan 1.21.1-1.11.0 (protection: a known claim mod, a provider answers for it)",
-            "lithium 0.15.4+mc1.21.1 (protects nothing: verified in this version)", "nihil_stranger 1.0.0 (protects nothing: declared under non-protection for this version)");
+        shows(server, "fabric-api 0.116.19+1.21.1 (verified in this version)", "nihil 0.2.0 (NDO itself)",
+            "nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it)");
+        if (FabricLoader.getInstance().isModLoaded("flan")) shows(server, "flan 1.21.1-1.11.0 (protection: a known claim mod, a checked provider answers for it)",
+            "lithium 0.15.4+mc1.21.1 (verified in this version)", "nihil_stranger 1.0.0 (declared under non-protection for this version)");
+        // The distributed file of Fabric API holds its modules, so the owner reads one entry instead of fifty.
+        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) check(status(server).stream().noneMatch(line -> line.contains("fabric-api-base")), "The status lists what is packed inside another mod");
         LOGGER.info("Verified the status: {}", status(server));
         helper.succeed();
     }

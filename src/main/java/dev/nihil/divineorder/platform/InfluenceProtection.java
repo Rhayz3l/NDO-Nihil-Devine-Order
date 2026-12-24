@@ -131,8 +131,9 @@ public final class InfluenceProtection {
     static String explain(Found found) {
         var kind = found.verdict().kind(); var mod = found.mod();
         if (mod.id().equals(CONFIG)) return CONFIG + " " + found.verdict().reason();
-        var answer = kind == Kind.NON_PROTECTION ? "" : uncovered(Operation.REVEAL).contains(mod.id()) ? ", no provider answers for it" : ", a provider answers for it";
-        return mod.id() + " " + mod.version() + " (" + kind.words + ": " + found.verdict().reason() + answer + ")";
+        if (kind == Kind.NON_PROTECTION) return mod.id() + " " + mod.version() + " (" + found.verdict().reason() + ")";
+        return mod.id() + " " + mod.version() + " (" + kind.words + ": " + found.verdict().reason() +
+            (uncovered(Operation.REVEAL).contains(mod.id()) ? ", no checked provider answers for it)" : ", a checked provider answers for it)");
     }
     /** The given mods as the owner has to write them. */
     static String entries(List<String> ids) {

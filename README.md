@@ -108,7 +108,7 @@ Every provider must answer ALLOW, right before the act and not only during the s
 
 **NDO cannot stop a provider that does not return.** Providers run on the server thread, where the world is. On another thread, reading a block would wait for the server, which would be waiting for the answer. So NDO never calls, and never even creates, a provider that nobody has checked. This is why `providers` is a promise that you make: if a provider named there waits forever, the server stops. A provider that is only slow does return. When all providers together took more than 100 ms in one tick, NDO refuses the answer and asks nobody for a minute. This measures the call afterwards and does not shorten it.
 
-Open Parties and Claims, YAWP, Factions and Leukocyte offer no provider, so manifestations stay denied next to them until someone writes one. FTB Chunks registers with the API only through FTB XMod Compat.
+Open Parties and Claims, YAWP, Factions and Leukocyte offer no provider, so manifestations stay denied next to them until someone writes one. FTB Chunks registers with the API only through FTB XMod Compat. `providers` always names the mod that contains the provider, so in this case FTB XMod Compat. That mod also needs a line under `non-protection`.
 
 NDO sees mods, not data packs. Blessings, curses and events act only on players and do not depend on open chunks.
 

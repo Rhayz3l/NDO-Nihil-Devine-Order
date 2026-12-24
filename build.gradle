@@ -17,7 +17,8 @@ dependencies {
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.20.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
-    productionRuntimeMods 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+    // The one file that people install, with its modules inside.
+    productionRuntimeMods('net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1') { transitive = false }
     // Optional at run time: the development runs have it, the plain production runs do not.
     modCompileOnly('eu.pb4:common-protection-api:1.0.0') { transitive = false }
     modLocalRuntime('eu.pb4:common-protection-api:1.0.0') { transitive = false }
