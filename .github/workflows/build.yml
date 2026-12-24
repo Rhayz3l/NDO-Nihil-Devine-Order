@@ -33,19 +33,49 @@ jobs:
           PY
           sha256sum build/libs/*[0-9].jar | tee -a build.log
           python3 verification/verify-jar.py build/libs/nihil-divine-order-*[0-9].jar | tee -a build.log
-      - name: Restarts
+      - name: Game tests
         run: |
           set -o pipefail
-          for i in 1 2 3 4 5 6 7 8; do
-            pids=
-            if [ $((i % 2)) = 0 ]; then for n in $(seq 12); do (while :; do :; done) & pids="$pids $!"; done; fi
-            find . -type d -name world -path '*gametest*' -exec rm -rf {} + || true
-            for part in first second; do
-              ./gradlew runGametest --console=plain > one.log 2>&1 || echo "cycle $i $part FAILED" | tee -a restarts.log
-              grep -hoE "Created (consequence|restart) marker|Verified restored .*|failed at .*|GAME TESTS COMPLETE IN .* s|[0-9]+ required tests.*" one.log | cut -c1-300 | sed "s/^/cycle $i $part: /" | tee -a restarts.log
-            done
-            for pid in $pids; do kill $pid; done
+          ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
+          # The second run starts from the saved world and checks what survived the restart.
+          ./gradlew runGametest --console=plain 2>&1 | tee restart.log
+          for line in 'Verified restored restart marker' 'Verified restored consequences' 'Verified restored event' 'Verified the Common Protection API' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only' 'rewritten files of Fabric API are refused' 'Verified the status of'; do
+            grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
           done
+      - name: Production servers with the distributed JAR
+        run: |
+          set -o pipefail
+          run() {
+            task=$1 log=$2; shift 2
+            timeout 600 ./gradlew "$task" --console=plain 2>&1 | tee "$log"
+            for line in "$@"; do grep -q "$line" "$log" || { echo "Missing in $task: $line" | tee -a "$log"; exit 1; }; done
+          }
+          # NDO and Fabric API alone, then next to other mods, then with a mod that nobody has classified, then on a hook class without the expected call.
+          run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave' 'Verified the pause after a late answer' \
+            'Verified 38 files of Fabric API' 'Verified the status of'
+          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified trusted mods' 'Verified a mod declared by the owner' 'Verified a real claim of Flan' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only' 'Verified the status of' \
+            'Verified that a trusted mod does not vouch for .*nihil_stranger_library' 'Verified 38 files of Fabric API'
+          run runStrangerGametest stranger.log 'Verified that an unclassified mod stops every manifestation' 'Verified trust in one version only' \
+            'Verified that a trusted mod does not vouch for .*lithium@99' 'Verified 38 files of Fabric API' 'Verified the status of'
+          run runGametestWithoutFishingHook no-fishing.log 'Verified a start without the fishing injection point'
+      - name: Production clients with the distributed JAR
+        run: |
+          set -o pipefail
+          for kind in production compatibility; do
+            mkdir -p "build/$kind-client" && echo 'onboardAccessibility:false' > "build/$kind-client/options.txt"
+          done
+          timeout 400 ./gradlew runProductionClient --console=plain 2>&1 | tee client.log
+          grep -q 'Client smoke test passed with no other mod' client.log
+          timeout 400 ./gradlew runCompatibilityClient --console=plain 2>&1 | tee sodium-client.log
+          grep -q 'Client smoke test passed with sodium' sodium-client.log
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: nihil-divine-order
+          path: build/libs/*.jar
+          if-no-files-found: error
       - name: Publish log excerpt as a check run
         if: always()
         env:
@@ -54,7 +84,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('restarts', 'build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
+          for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               # The tail alone can miss the early results.

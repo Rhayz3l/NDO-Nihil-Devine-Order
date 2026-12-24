@@ -1,3 +1,3 @@
 ZIP, metadata, classes, mixins and resources OK; version 0.2.0
-nihil-divine-order-0.2.0.jar: 254258 bytes
-SHA-256 b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4
+nihil-divine-order-0.2.0.jar: 260721 bytes
+SHA-256 f31c659280d1990159ce4c4c6fd4633e6fb8eb8abf01d25da3582ee560966789

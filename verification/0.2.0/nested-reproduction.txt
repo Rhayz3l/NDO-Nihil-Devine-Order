@@ -1,0 +1,13 @@
+Code of a14a22f with the new tests only (commits 0cd3d63 and 31a3e29). Lines of run 51571110884. The configuration named only nihil_stranger@1.0.0 and the test modules.
+[11:04:12] [Server thread/INFO]: REPRODUCTION service dev.nihil.stranger.Regions: The library of the stranger ran
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded fabric-sound-api-v1 1.0.23+6573ed8c19 (verified in this version), inside nihil_stranger@1.0.0
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded lithium 99.0.0 (a library that starts no code), inside nihil_stranger@1.0.0
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded mixinextras 0.5.5 (verified in this version), inside fabricloader@0.20.1
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded nihil 0.2.0 (NDO itself), inside nothing
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded nihil_stranger 1.0.0 (declared under non-protection for this version), inside nothing
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded nihil_stranger_library 1.0.0 (a library that starts no code), inside nihil_stranger@1.0.0
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it), inside nothing
+[11:04:12] [Server thread/INFO]: REPRODUCTION loaded nihil_twin 2.0.0 (a library that starts no code), inside nihil_stranger@1.0.0
+[11:04:12] [Server thread/INFO]: REPRODUCTION systems {nihil_test=PROTECTION}
+[11:04:12] [Server thread/ERROR]: trustgametest.atrustedmoddoesnotvouchforwhatitholds failed at -11447026, -60, 8439892! REPRODUCTION with only the container declared: the cobweb was cleared
+[11:04:18] [Server thread/INFO]: 1 required tests failed :(

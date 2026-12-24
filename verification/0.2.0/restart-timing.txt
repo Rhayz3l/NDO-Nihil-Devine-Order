@@ -1,0 +1,49 @@
+Eight restarts of the same world (run 51579235049, commit 066c591), the even ones with an overloaded processor. The event and the curse last 6000 ticks. A negative number means that they ended before their test ran.
+cycle 1 first: GAME TESTS COMPLETE IN 8.897 s
+cycle 1 first: 43 required tests passed :)
+cycle 1 second: Verified restored event, with 4645 ticks left at the start and 3482 now
+cycle 1 second: Verified restored consequences, with 4812 ticks left at the start and 3494 now
+cycle 1 second: GAME TESTS COMPLETE IN 8.980 s
+cycle 1 second: 43 required tests passed :)
+cycle 2 first: GAME TESTS COMPLETE IN 42.35 s
+cycle 2 first: 43 required tests passed :)
+cycle 2 second: Verified restored event, with 3566 ticks left at the start and -1200 now
+cycle 2 second: Verified restored consequences, with 3787 ticks left at the start and -1317 now
+cycle 2 second: GAME TESTS COMPLETE IN 44.88 s
+cycle 2 second: 43 required tests passed :)
+cycle 3 first: GAME TESTS COMPLETE IN 8.528 s
+cycle 3 first: 43 required tests passed :)
+cycle 3 second: Verified restored event, with 4884 ticks left at the start and 3216 now
+cycle 3 second: Verified restored consequences, with 4993 ticks left at the start and 3149 now
+cycle 3 second: GAME TESTS COMPLETE IN 8.816 s
+cycle 3 second: 43 required tests passed :)
+cycle 4 first: GAME TESTS COMPLETE IN 39.52 s
+cycle 4 first: 43 required tests passed :)
+cycle 4 second: Verified restored event, with 4348 ticks left at the start and -320 now
+cycle 4 second: Verified restored consequences, with 4457 ticks left at the start and -616 now
+cycle 4 second: GAME TESTS COMPLETE IN 41.72 s
+cycle 4 second: 43 required tests passed :)
+cycle 5 first: GAME TESTS COMPLETE IN 8.399 s
+cycle 5 first: 43 required tests passed :)
+cycle 5 second: Verified restored event, with 4642 ticks left at the start and 3613 now
+cycle 5 second: Verified restored consequences, with 4751 ticks left at the start and 3616 now
+cycle 5 second: GAME TESTS COMPLETE IN 8.285 s
+cycle 5 second: 43 required tests passed :)
+cycle 6 first: GAME TESTS COMPLETE IN 40.30 s
+cycle 6 first: 43 required tests passed :)
+cycle 6 second: Verified restored event, with 4298 ticks left at the start and 1863 now
+cycle 6 second: Verified restored consequences, with 4533 ticks left at the start and 1861 now
+cycle 6 second: GAME TESTS COMPLETE IN 43.30 s
+cycle 6 second: 43 required tests passed :)
+cycle 7 first: GAME TESTS COMPLETE IN 8.678 s
+cycle 7 first: 43 required tests passed :)
+cycle 7 second: Verified restored event, with 4767 ticks left at the start and 3720 now
+cycle 7 second: Verified restored consequences, with 4876 ticks left at the start and 3594 now
+cycle 7 second: GAME TESTS COMPLETE IN 8.658 s
+cycle 7 second: 43 required tests passed :)
+cycle 8 first: GAME TESTS COMPLETE IN 39.27 s
+cycle 8 first: 43 required tests passed :)
+cycle 8 second: Verified restored event, with 3980 ticks left at the start and 756 now
+cycle 8 second: Verified restored consequences, with 4320 ticks left at the start and 710 now
+cycle 8 second: GAME TESTS COMPLETE IN 46.63 s
+cycle 8 second: 43 required tests passed :)

@@ -102,6 +102,10 @@ Tre gruppi di test affermavano la regola difettosa. Nessuno è stato tolto senza
 - `ProtectionGameTest`: un provider copriva anche una mod sconosciuta, e la libreria annidata non richiedeva una riga.
 - `TrustGameTest`: le configurazioni accettate ora nominano ogni mod, e il controllo dello stato copre tutte le mod caricate.
 
+### Una prova instabile sul riavvio
+
+L'esecuzione [51575560555](https://github.com/Rhayz3l/NDO/actions/runs/51575560555) è fallita in `consequencesSurviveARestart`, mentre un'altra sullo stesso commit è passata. La maledizione e l'evento usati dalla prova durano 6000 tick, e il server di prova non aspetta fra un tick e l'altro: su una macchina lenta scadevano prima del controllo. Otto riavvii misurati, quattro con il processore sovraccarico, lo confermano. All'avvio i dati c'erano sempre, ma in due casi la durata finiva prima della prova. La prova ora legge i dati appena il server parte e controlla che scadano al momento giusto. Il codice della mod non è cambiato. Misure in `verification/0.2.0/restart-timing.txt`.
+
 ## Copertura
 
 - **Versioni**: per ognuna delle mod verificate, cinque versioni diverse da quella controllata sono rifiutate. Sul server reale sono provati provider non controllato, provider controllato in un'altra versione, mod dichiarata in un'altra versione e versione corretta.

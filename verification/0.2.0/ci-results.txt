@@ -1,85 +1,240 @@
-== build (commit bf0e778)
-BUILD SUCCESSFUL in 1m 27s
-JUnit: 65 tests, 0 failures, 0 errors, 0 skipped
-b5a370b1342efad1be6da30fd303696f1006e1d586d1cf1eaa1e838c216379e4  build/libs/nihil-divine-order-0.2.0.jar
-== gametest (commit bf0e778)
-[10:17:18] [Server thread/INFO] (NDO GameTest) Created consequence marker
-[10:17:19] [Server thread/INFO] (NDO GameTest) Created restart marker
-[10:17:19] [Server thread/INFO] (NDO GameTest) Verified trust in one version only
-[10:17:20] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
-[10:17:20] [Server thread/INFO] (NDO GameTest) Verified the status: [Mods that protect nothing: fabric-recipe-api-v1 5.0.16+2475392c19 (verified in this version), fabric-transitive-access-wideners-v1 6.2.0+45b9699719 (verified in this version), fabric-data-attachment-api-v1 1.4.8+5b36e0f719 (verified in this version), fabric-api-base 0.4.42+6573ed8c19 (verified in this version), fabric-data-generation-api-v1 20.3.2+7439032a19 (verified in this version), fabric-particles-v1 4.0.2+6573ed8c19 (verified in this version), fabric-resource-loader-v0 1.3.2+c57a902519 (verified in this version), fabric-rendering-fluids-v1 3.1.6+1daea21519 (verified in this version), fabric-api-lookup-api-v1 1.6.72+7b3d111d19 (verified in this version), fabric-networking-api-v1 4.3.1+d30f6a7919 (verified in this version), fabric-loot-api-v3 1.0.4+3f89f5a519 (verified in this version), fabric-message-api-v1 6.0.14+8aaf3aca19 (verified in this version), fabric-registry-sync-v0 5.3.2+e3eddc2119 (verified in this version), fabric-block-view-api-v2 1.0.11+ebb2264e19 (verified in this version), fabric-entity-events-v1 1.8.0+2b27e0a419 (verified in this version), fabric-loot-api-v2 3.0.16+3f89f5a519 (verified in this version), fabric-screen-handler-api-v1 1.3.91+b559734419 (verified in this version), common-protection-api 1.0.0 (verified in this version), fabric-game-rule-api-v1 1.0.53+6ced4dd919 (verified in this version), nihil 0.2.0 (NDO itself), fabric-item-group-api-v1 4.1.8+def88e3a19 (verified in this version), fabric-command-api-v1 1.2.49+f71b366f19 (verified in this version), fabric-item-api-v1 11.3.1+467044f319 (verified in this version), fabric-biome-api-v1 13.0.31+d527f9fd19 (verified in this version), fabric-api 0.116.19+1.21.1 (verified in this version), fabric-commands-v0 0.2.66+df3654b319 (verified in this version), fabric-crash-report-info-v1 0.2.29+0af3f5a719 (verified in this version), fabric-transfer-api-v1 5.4.5+9eaf054019 (verified in this version), fabric-block-api-v1 1.1.0+0bc3503219 (verified in this version), fabric-dimensions-v1 4.0.1+65213ef819 (verified in this version), fabric-convention-tags-v2 2.12.0+c3656daa19 (verified in this version), fabric-resource-conditions-api-v1 4.4.0+7439032a19 (verified in this version), fabric-lifecycle-events-v1 2.6.0+0865547519 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), mixinextras 0.5.5 (verified in this version), fabric-content-registries-v0 8.0.20+b559734419 (verified in this version), fabric-tag-api-v1 1.3.1+1eb36c0719 (verified in this version), fabric-events-interaction-v0 0.7.14+ba9dae0619 (verified in this version), fabric-command-api-v2 2.2.28+6ced4dd919 (verified in this version), fabricloader 0.20.1 (verified in this version), fabric-object-builder-api-v1 15.2.2+40875a9319 (verified in this version), fabric-convention-tags-v1 2.1.7+7f945d5b19 (verified in this version), fabric-rendering-data-attachment-v1 0.3.49+73761d2e19 (verified in this version)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:17:20] [Server thread/INFO] (Minecraft) ========= 41 GAME TESTS COMPLETE IN 9.404 s ======================
-[10:17:20] [Server thread/INFO] (Minecraft) All 41 required tests passed :)
-BUILD SUCCESSFUL in 25s
-== restart (commit bf0e778)
-[10:17:44] [Server thread/INFO] (NDO GameTest) Verified restored event
-[10:17:44] [Server thread/INFO] (NDO GameTest) Verified restored consequences
-[10:17:44] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
-[10:17:45] [Server thread/INFO] (NDO GameTest) Verified trust in one version only
-[10:17:46] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
-[10:17:46] [Server thread/INFO] (NDO GameTest) Verified the status: [Mods that protect nothing: mixinextras 0.5.5 (verified in this version), fabric-lifecycle-events-v1 2.6.0+0865547519 (verified in this version), fabric-rendering-data-attachment-v1 0.3.49+73761d2e19 (verified in this version), fabric-resource-loader-v0 1.3.2+c57a902519 (verified in this version), fabric-transfer-api-v1 5.4.5+9eaf054019 (verified in this version), fabric-convention-tags-v1 2.1.7+7f945d5b19 (verified in this version), fabric-data-generation-api-v1 20.3.2+7439032a19 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabric-block-api-v1 1.1.0+0bc3503219 (verified in this version), fabricloader 0.20.1 (verified in this version), fabric-api 0.116.19+1.21.1 (verified in this version), fabric-item-api-v1 11.3.1+467044f319 (verified in this version), fabric-transitive-access-wideners-v1 6.2.0+45b9699719 (verified in this version), fabric-tag-api-v1 1.3.1+1eb36c0719 (verified in this version), fabric-events-interaction-v0 0.7.14+ba9dae0619 (verified in this version), fabric-biome-api-v1 13.0.31+d527f9fd19 (verified in this version), fabric-resource-conditions-api-v1 4.4.0+7439032a19 (verified in this version), fabric-registry-sync-v0 5.3.2+e3eddc2119 (verified in this version), fabric-convention-tags-v2 2.12.0+c3656daa19 (verified in this version), fabric-loot-api-v2 3.0.16+3f89f5a519 (verified in this version), fabric-loot-api-v3 1.0.4+3f89f5a519 (verified in this version), common-protection-api 1.0.0 (verified in this version), fabric-command-api-v2 2.2.28+6ced4dd919 (verified in this version), fabric-commands-v0 0.2.66+df3654b319 (verified in this version), fabric-item-group-api-v1 4.1.8+def88e3a19 (verified in this version), fabric-block-view-api-v2 1.0.11+ebb2264e19 (verified in this version), fabric-dimensions-v1 4.0.1+65213ef819 (verified in this version), fabric-game-rule-api-v1 1.0.53+6ced4dd919 (verified in this version), fabric-message-api-v1 6.0.14+8aaf3aca19 (verified in this version), fabric-entity-events-v1 1.8.0+2b27e0a419 (verified in this version), fabric-content-registries-v0 8.0.20+b559734419 (verified in this version), fabric-crash-report-info-v1 0.2.29+0af3f5a719 (verified in this version), nihil 0.2.0 (NDO itself), fabric-recipe-api-v1 5.0.16+2475392c19 (verified in this version), fabric-data-attachment-api-v1 1.4.8+5b36e0f719 (verified in this version), fabric-api-lookup-api-v1 1.6.72+7b3d111d19 (verified in this version), fabric-rendering-fluids-v1 3.1.6+1daea21519 (verified in this version), fabric-command-api-v1 1.2.49+f71b366f19 (verified in this version), fabric-object-builder-api-v1 15.2.2+40875a9319 (verified in this version), fabric-networking-api-v1 4.3.1+d30f6a7919 (verified in this version), fabric-particles-v1 4.0.2+6573ed8c19 (verified in this version), fabric-api-base 0.4.42+6573ed8c19 (verified in this version), fabric-screen-handler-api-v1 1.3.91+b559734419 (verified in this version)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:17:46] [Server thread/INFO] (Minecraft) ========= 41 GAME TESTS COMPLETE IN 10.09 s ======================
-[10:17:46] [Server thread/INFO] (Minecraft) All 41 required tests passed :)
-BUILD SUCCESSFUL in 25s
-== production (commit bf0e778)
-[10:18:15] [Server thread/INFO]: Verified the pause after a late answer
-[10:18:16] [Server thread/INFO]: Verified an ordinary autosave after 3742 ticks
-[10:18:16] [Server thread/INFO]: Created consequence marker
-[10:18:16] [Server thread/INFO]: Created restart marker
-[10:18:17] [Server thread/INFO]: Verified trust in one version only
-[10:18:18] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
-[10:18:18] [Server thread/INFO]: Verified the status: [Mods that protect nothing: fabric-api 0.116.19+1.21.1 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabricloader 0.20.1 (verified in this version), nihil 0.2.0 (NDO itself)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:18:18] [Server thread/INFO]: ========= 41 GAME TESTS COMPLETE IN 9.644 s ======================
-[10:18:18] [Server thread/INFO]: All 41 required tests passed :)
-BUILD SUCCESSFUL in 32s
-== compatibility (commit bf0e778)
-[10:18:47] [Server thread/INFO]: Verified the pause after a late answer
-[10:18:48] [Server thread/INFO]: Verified an ordinary autosave after 3764 ticks
-[10:18:48] [Server thread/INFO]: Created consequence marker
-[10:18:48] [Server thread/INFO]: Created restart marker
-[10:18:49] [Server thread/INFO]: Verified trust in one version only
-[10:18:50] [Server thread/INFO]: Verified trusted mods [common-protection-api 1.0.0 (verified in this version), fabric-api 0.116.19+1.21.1 (verified in this version), fabric-api-base 0.4.42+6573ed8c19 (verified in this version), fabric-api-lookup-api-v1 1.6.72+7b3d111d19 (verified in this version), fabric-biome-api-v1 13.0.31+d527f9fd19 (verified in this version), fabric-block-api-v1 1.1.0+0bc3503219 (verified in this version), fabric-block-view-api-v2 1.0.11+ebb2264e19 (verified in this version), fabric-command-api-v1 1.2.49+f71b366f19 (verified in this version), fabric-command-api-v2 2.2.28+6ced4dd919 (verified in this version), fabric-commands-v0 0.2.66+df3654b319 (verified in this version), fabric-content-registries-v0 8.0.20+b559734419 (verified in this version), fabric-convention-tags-v1 2.1.7+7f945d5b19 (verified in this version), fabric-convention-tags-v2 2.12.0+c3656daa19 (verified in this version), fabric-crash-report-info-v1 0.2.29+0af3f5a719 (verified in this version), fabric-data-attachment-api-v1 1.4.8+5b36e0f719 (verified in this version), fabric-data-generation-api-v1 20.3.2+7439032a19 (verified in this version), fabric-dimensions-v1 4.0.1+65213ef819 (verified in this version), fabric-entity-events-v1 1.8.0+2b27e0a419 (verified in this version), fabric-events-interaction-v0 0.7.14+ba9dae0619 (verified in this version), fabric-game-rule-api-v1 1.0.53+6ced4dd919 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabric-item-api-v1 11.3.1+467044f319 (verified in this version), fabric-item-group-api-v1 4.1.8+def88e3a19 (verified in this version), fabric-lifecycle-events-v1 2.6.0+0865547519 (verified in this version), fabric-loot-api-v2 3.0.16+3f89f5a519 (verified in this version), fabric-loot-api-v3 1.0.4+3f89f5a519 (verified in this version), fabric-message-api-v1 6.0.14+8aaf3aca19 (verified in this version), fabric-networking-api-v1 4.3.1+d30f6a7919 (verified in this version), fabric-object-builder-api-v1 15.2.2+40875a9319 (verified in this version), fabric-particles-v1 4.0.2+6573ed8c19 (verified in this version), fabric-recipe-api-v1 5.0.16+2475392c19 (verified in this version), fabric-registry-sync-v0 5.3.2+e3eddc2119 (verified in this version), fabric-rendering-data-attachment-v1 0.3.49+73761d2e19 (verified in this version), fabric-rendering-fluids-v1 3.1.6+1daea21519 (verified in this version), fabric-resource-conditions-api-v1 4.4.0+7439032a19 (verified in this version), fabric-resource-loader-v0 1.3.2+c57a902519 (verified in this version), fabric-screen-handler-api-v1 1.3.91+b559734419 (verified in this version), fabric-tag-api-v1 1.3.1+1eb36c0719 (verified in this version), fabric-transfer-api-v1 5.4.5+9eaf054019 (verified in this version), fabric-transitive-access-wideners-v1 6.2.0+45b9699719 (verified in this version), fabricloader 0.20.1 (verified in this version), ferritecore 7.0.2-hotfix (verified in this version), flan 1.21.1-1.11.0 (protection: a known claim mod, a checked provider answers for it), lingua_bib 1.21.1-1.0.0 (verified in this version), lithium 0.15.4+mc1.21.1 (verified in this version), mixinextras 0.5.5 (verified in this version), nihil 0.2.0 (NDO itself), nihil_stranger 1.0.0 (declared under non-protection for this version), nihil_stranger_library 1.0.0 (a library that starts no code), rtree-3i-lite-fabric 0.3.0 (a library that starts no code)]
-[10:18:50] [Server thread/INFO]: Verified a mod declared by the owner
-[10:18:50] [Server thread/INFO]: Verified a real claim of Flan
-[10:18:50] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
-[10:18:51] [Server thread/INFO]: Verified the status: [Mods that protect nothing: common-protection-api 1.0.0 (verified in this version), fabric-api 0.116.19+1.21.1 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabricloader 0.20.1 (verified in this version), ferritecore 7.0.2-hotfix (verified in this version), lithium 0.15.4+mc1.21.1 (verified in this version), nihil 0.2.0 (NDO itself), nihil_stranger 1.0.0 (declared under non-protection for this version)., flan 1.21.1-1.11.0 (protection: a known claim mod, a checked provider answers for it)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:18:51] [Server thread/INFO]: ========= 41 GAME TESTS COMPLETE IN 9.710 s ======================
-[10:18:51] [Server thread/INFO]: All 41 required tests passed :)
-BUILD SUCCESSFUL in 31s
-== stranger (commit bf0e778)
-[10:19:16] [Server thread/INFO]: Verified the pause after a late answer
-[10:19:18] [Server thread/INFO]: Verified an ordinary autosave after 3659 ticks
-[10:19:18] [Server thread/INFO]: Created consequence marker
-[10:19:18] [Server thread/INFO]: Created restart marker
-[10:19:19] [Server thread/INFO]: Verified trust in one version only
-[10:19:20] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
-[10:19:20] [Server thread/INFO]: Verified that an unclassified mod stops every manifestation
-[10:19:20] [Server thread/INFO]: Verified the status: [Mods that protect nothing: fabric-api 0.116.19+1.21.1 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabricloader 0.20.1 (verified in this version), nihil 0.2.0 (NDO itself), nihil_stranger 1.0.0 (declared under non-protection for this version)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:19:20] [Server thread/INFO]: ========= 41 GAME TESTS COMPLETE IN 9.917 s ======================
-[10:19:20] [Server thread/INFO]: All 41 required tests passed :)
-BUILD SUCCESSFUL in 29s
-== no-fishing (commit bf0e778)
-[10:19:46] [Server thread/INFO]: Verified the pause after a late answer
-[10:19:46] [Server thread/INFO]: Verified a start without the fishing injection point
-[10:19:47] [Server thread/INFO]: Verified an ordinary autosave after 3596 ticks
-[10:19:47] [Server thread/INFO]: Created consequence marker
-[10:19:47] [Server thread/INFO]: Created restart marker
-[10:19:48] [Server thread/INFO]: Verified trust in one version only
-[10:19:49] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
-[10:19:49] [Server thread/INFO]: Verified the status: [Mods that protect nothing: fabric-api 0.116.19+1.21.1 (verified in this version), fabric-gametest-api-v1 2.0.6+6fc22b9919 (verified in this version), fabricloader 0.20.1 (verified in this version), nihil 0.2.0 (NDO itself)., nihil_test 0.2.0 (protection: brings a provider for NDO, a checked provider answers for it).]
-[10:19:49] [Server thread/INFO]: ========= 41 GAME TESTS COMPLETE IN 9.685 s ======================
-[10:19:49] [Server thread/INFO]: All 41 required tests passed :)
-BUILD SUCCESSFUL in 29s
-== client (commit bf0e778)
-[10:20:16] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-	- nihil 0.2.0
-	- nihil_test 0.2.0
-[10:20:52] [Render thread/INFO]: Client smoke test passed with no other mod
-BUILD SUCCESSFUL in 1m 3s
-== sodium-client (commit bf0e778)
-[10:21:04] [main/INFO]: Loading Minecraft 1.21.1 with Fabric Loader 0.20.1
-	- nihil 0.2.0
-	- nihil_test 0.2.0
-	- sodium 0.6.13+mc1.21.1
-[10:21:36] [Render thread/INFO]: Client smoke test passed with sodium
-BUILD SUCCESSFUL in 44s
+== build (commit fac1fa4)
+BUILD SUCCESSFUL in 55s
+JUnit: 71 tests, 0 failures, 0 errors, 0 skipped
+ZIP, metadata, classes, mixins and resources OK; version 0.2.0
+nihil-divine-order-0.2.0.jar: 260721 bytes
+SHA-256 f31c659280d1990159ce4c4c6fd4633e6fb8eb8abf01d25da3582ee560966789
+== gametest (commit fac1fa4)
+[11:45:32] [Server thread/INFO] (NDO GameTest) Verified that a blocking provider is never called
+[11:45:32] [Server thread/INFO] (NDO GameTest) Verified the Common Protection API
+[11:45:39] [Server thread/INFO] (NDO GameTest) Verified trust in one version only
+[11:45:40] [Server thread/INFO] (NDO GameTest) Verified that 38 rewritten files of Fabric API are refused
+[11:45:41] [Server thread/INFO] (NDO GameTest) Verified the status of 44 mods: Loaded mods, also those inside other mods: 44. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:45:40] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
+[11:45:41] [Server thread/INFO] (Minecraft) ========= 43 GAME TESTS COMPLETE IN 14.02 s ======================
+[11:45:41] [Server thread/INFO] (Minecraft) All 43 required tests passed :)
+BUILD SUCCESSFUL in 39s
+== restart (commit fac1fa4)
+[11:46:11] [Server thread/INFO] (NDO GameTest) Verified that a blocking provider is never called
+[11:46:11] [Server thread/INFO] (NDO GameTest) Verified the Common Protection API
+[11:46:15] [Server thread/INFO] (NDO GameTest) Verified restored event, with 5094 ticks left at the start and 3963 now
+[11:46:16] [Server thread/INFO] (NDO GameTest) Verified restored consequences, with 5223 ticks left at the start and 3928 now
+[11:46:16] [Server thread/INFO] (NDO GameTest) Verified restored restart marker
+[11:46:18] [Server thread/INFO] (NDO GameTest) Verified trust in one version only
+[11:46:18] [Server thread/INFO] (NDO GameTest) Verified that 38 rewritten files of Fabric API are refused
+[11:46:19] [Server thread/INFO] (NDO GameTest) Verified the status of 44 mods: Loaded mods, also those inside other mods: 44. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:46:19] [Server thread/INFO] (NDO GameTest) Treasure without favor 0.0415, with favor 0.05665
+[11:46:19] [Server thread/INFO] (Minecraft) ========= 43 GAME TESTS COMPLETE IN 13.91 s ======================
+[11:46:19] [Server thread/INFO] (Minecraft) All 43 required tests passed :)
+BUILD SUCCESSFUL in 37s
+== production (commit fac1fa4)
+[11:46:59] [Server thread/INFO]: Verified a start without the Common Protection API
+[11:47:03] [Server thread/INFO]: Verified the pause after a late answer
+[11:47:05] [Server thread/INFO]: Verified an ordinary autosave after 3743 ticks
+[11:47:07] [Server thread/INFO]: Verified trust in one version only
+[11:47:07] [Server thread/INFO]: Verified 38 files of Fabric API
+[11:47:09] [Server thread/INFO]: Verified the status of 43 mods: Loaded mods, also those inside other mods: 43. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:47:05] [Server thread/INFO]: Created consequence marker
+[11:47:05] [Server thread/INFO]: Created restart marker
+[11:47:08] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[11:47:09] [Server thread/INFO]: ========= 43 GAME TESTS COMPLETE IN 14.82 s ======================
+[11:47:09] [Server thread/INFO]: All 43 required tests passed :)
+BUILD SUCCESSFUL in 50s
+-- /nihil influence status
+fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api-lookup-api-v1@1.6.72+7b3d111d19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api@0.116.19+1.21.1 | installed by itself, holds 37 | protects nothing | trusted | verified in this version, file unchanged
+fabric-biome-api-v1@13.0.31+d527f9fd19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-api-v1@1.1.0+0bc3503219 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-view-api-v2@1.0.11+ebb2264e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v1@1.2.49+f71b366f19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v2@2.2.28+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-commands-v0@0.2.66+df3654b319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-content-registries-v0@8.0.20+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v1@2.1.7+7f945d5b19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v2@2.12.0+c3656daa19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-crash-report-info-v1@0.2.29+0af3f5a719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-attachment-api-v1@1.4.8+5b36e0f719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-generation-api-v1@20.3.2+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-dimensions-v1@4.0.1+65213ef819 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-entity-events-v1@1.8.0+2b27e0a419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-events-interaction-v0@0.7.14+ba9dae0619 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-game-rule-api-v1@1.0.53+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-gametest-api-v1@2.0.6+6fc22b9919 | installed by itself | protects nothing | trusted | declared under non-protection for this version
+fabric-item-api-v1@11.3.1+467044f319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-item-group-api-v1@4.1.8+def88e3a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-lifecycle-events-v1@2.6.0+0865547519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v2@3.0.16+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v3@1.0.4+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-message-api-v1@6.0.14+8aaf3aca19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-networking-api-v1@4.3.1+d30f6a7919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-object-builder-api-v1@15.2.2+40875a9319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-particles-v1@4.0.2+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-recipe-api-v1@5.0.16+2475392c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-registry-sync-v0@5.3.2+e3eddc2119 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-data-attachment-v1@0.3.49+73761d2e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-fluids-v1@3.1.6+1daea21519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-conditions-api-v1@4.4.0+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-loader-v0@1.3.2+c57a902519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-screen-handler-api-v1@1.3.91+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-tag-api-v1@1.3.1+1eb36c0719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transfer-api-v1@5.4.5+9eaf054019 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transitive-access-wideners-v1@6.2.0+45b9699719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabricloader@0.20.1 | installed by itself, holds 1 | protects nothing | trusted | verified in this version
+mixinextras@0.5.5 | inside fabricloader@0.20.1 | protects nothing | trusted | verified in this version
+nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself
+nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | declared under providers for this version
+== compatibility (commit fac1fa4)
+[11:47:46] [Server thread/INFO]: Verified that a blocking provider is never called
+[11:47:46] [Server thread/INFO]: Verified the Common Protection API
+[11:47:47] [Server thread/INFO]: Verified that a trusted mod does not vouch for [nihil_stranger_library@1.0.0, fabric-sound-api-v1@1.0.23+6573ed8c19, nihil_twin@2.0.0]
+[11:47:50] [Server thread/INFO]: Verified the pause after a late answer
+[11:47:52] [Server thread/INFO]: Verified an ordinary autosave after 2899 ticks
+[11:47:54] [Server thread/INFO]: Verified trust in one version only
+[11:47:55] [Server thread/INFO]: Verified 38 files of Fabric API
+[11:47:55] [Server thread/INFO]: Verified trusted mods [common-protection-api@1.0.0 | installed by itself | protects nothing | trusted | verified in this version, fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged, fabric-api-lookup-api-v1
+[11:47:55] [Server thread/INFO]: Verified a mod declared by the owner
+[11:47:55] [Server thread/INFO]: Verified a real claim of Flan
+[11:47:56] [Server thread/INFO]: Verified the status of 53 mods: Loaded mods, also those inside other mods: 53. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:47:55] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[11:47:56] [Server thread/INFO]: ========= 43 GAME TESTS COMPLETE IN 15.97 s ======================
+[11:47:56] [Server thread/INFO]: All 43 required tests passed :)
+BUILD SUCCESSFUL in 46s
+-- /nihil influence status
+common-protection-api@1.0.0 | installed by itself | protects nothing | trusted | verified in this version
+fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api-lookup-api-v1@1.6.72+7b3d111d19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api@0.116.19+1.21.1 | installed by itself, holds 37 | protects nothing | trusted | verified in this version, file unchanged
+fabric-biome-api-v1@13.0.31+d527f9fd19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-api-v1@1.1.0+0bc3503219 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-view-api-v2@1.0.11+ebb2264e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v1@1.2.49+f71b366f19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v2@2.2.28+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-commands-v0@0.2.66+df3654b319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-content-registries-v0@8.0.20+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v1@2.1.7+7f945d5b19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v2@2.12.0+c3656daa19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-crash-report-info-v1@0.2.29+0af3f5a719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-attachment-api-v1@1.4.8+5b36e0f719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-generation-api-v1@20.3.2+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-dimensions-v1@4.0.1+65213ef819 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-entity-events-v1@1.8.0+2b27e0a419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-events-interaction-v0@0.7.14+ba9dae0619 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-game-rule-api-v1@1.0.53+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-gametest-api-v1@2.0.6+6fc22b9919 | installed by itself | protects nothing | trusted | declared under non-protection for this version
+fabric-item-api-v1@11.3.1+467044f319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-item-group-api-v1@4.1.8+def88e3a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-lifecycle-events-v1@2.6.0+0865547519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v2@3.0.16+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v3@1.0.4+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-message-api-v1@6.0.14+8aaf3aca19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-networking-api-v1@4.3.1+d30f6a7919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-object-builder-api-v1@15.2.2+40875a9319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-particles-v1@4.0.2+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-recipe-api-v1@5.0.16+2475392c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-registry-sync-v0@5.3.2+e3eddc2119 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-data-attachment-v1@0.3.49+73761d2e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-fluids-v1@3.1.6+1daea21519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-conditions-api-v1@4.4.0+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-loader-v0@1.3.2+c57a902519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-screen-handler-api-v1@1.3.91+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-sound-api-v1@1.0.23+6573ed8c19 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+fabric-tag-api-v1@1.3.1+1eb36c0719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transfer-api-v1@5.4.5+9eaf054019 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transitive-access-wideners-v1@6.2.0+45b9699719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabricloader@0.20.1 | installed by itself, holds 1 | protects nothing | trusted | verified in this version
+ferritecore@7.0.2-hotfix | installed by itself | protects nothing | trusted | verified in this version
+lingua_bib@1.21.1-1.0.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted | verified in this version
+lithium@0.15.4+mc1.21.1 | installed by itself | protects nothing | trusted | verified in this version
+mixinextras@0.5.5 | inside fabricloader@0.20.1 | protects nothing | trusted | verified in this version
+nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself
+nihil_stranger@1.0.0 | installed by itself, holds 3 | protects nothing | trusted | declared under non-protection for this version
+nihil_stranger_library@1.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+nihil_twin@2.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+rtree-3i-lite-fabric@0.3.0 | inside flan@1.21.1-1.11.0 | protects nothing | trusted | verified in this version
+flan@1.21.1-1.11.0 | installed by itself, holds 2 | protection | a checked provider decides | a known claim mod
+nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | declared under providers for this version
+== stranger (commit fac1fa4)
+[11:48:32] [Server thread/INFO]: Verified a start without the Common Protection API
+[11:48:33] [Server thread/INFO]: Verified that a trusted mod does not vouch for [nihil_stranger_library@1.0.0, lithium@99.0.0, fabric-sound-api-v1@1.0.23+6573ed8c19, nihil_twin@2.0.0]
+[11:48:37] [Server thread/INFO]: Verified the pause after a late answer
+[11:48:38] [Server thread/INFO]: Verified an ordinary autosave after 3572 ticks
+[11:48:40] [Server thread/INFO]: Verified trust in one version only
+[11:48:40] [Server thread/INFO]: Verified 38 files of Fabric API
+[11:48:41] [Server thread/INFO]: Verified that an unclassified mod stops every manifestation
+[11:48:42] [Server thread/INFO]: Verified the status of 48 mods: Loaded mods, also those inside other mods: 48. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:48:39] [Server thread/INFO]: Created consequence marker
+[11:48:39] [Server thread/INFO]: Created restart marker
+[11:48:41] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[11:48:42] [Server thread/INFO]: ========= 43 GAME TESTS COMPLETE IN 14.56 s ======================
+[11:48:42] [Server thread/INFO]: All 43 required tests passed :)
+BUILD SUCCESSFUL in 47s
+-- /nihil influence status
+fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api-lookup-api-v1@1.6.72+7b3d111d19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-api@0.116.19+1.21.1 | installed by itself, holds 37 | protects nothing | trusted | verified in this version, file unchanged
+fabric-biome-api-v1@13.0.31+d527f9fd19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-api-v1@1.1.0+0bc3503219 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-block-view-api-v2@1.0.11+ebb2264e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v1@1.2.49+f71b366f19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-command-api-v2@2.2.28+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-commands-v0@0.2.66+df3654b319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-content-registries-v0@8.0.20+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v1@2.1.7+7f945d5b19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-convention-tags-v2@2.12.0+c3656daa19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-crash-report-info-v1@0.2.29+0af3f5a719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-attachment-api-v1@1.4.8+5b36e0f719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-data-generation-api-v1@20.3.2+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-dimensions-v1@4.0.1+65213ef819 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-entity-events-v1@1.8.0+2b27e0a419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-events-interaction-v0@0.7.14+ba9dae0619 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-game-rule-api-v1@1.0.53+6ced4dd919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-gametest-api-v1@2.0.6+6fc22b9919 | installed by itself | protects nothing | trusted | declared under non-protection for this version
+fabric-item-api-v1@11.3.1+467044f319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-item-group-api-v1@4.1.8+def88e3a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-lifecycle-events-v1@2.6.0+0865547519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v2@3.0.16+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-loot-api-v3@1.0.4+3f89f5a519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-message-api-v1@6.0.14+8aaf3aca19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-networking-api-v1@4.3.1+d30f6a7919 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-object-builder-api-v1@15.2.2+40875a9319 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-particles-v1@4.0.2+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-recipe-api-v1@5.0.16+2475392c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-registry-sync-v0@5.3.2+e3eddc2119 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-data-attachment-v1@0.3.49+73761d2e19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-rendering-fluids-v1@3.1.6+1daea21519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-conditions-api-v1@4.4.0+7439032a19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-resource-loader-v0@1.3.2+c57a902519 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-screen-handler-api-v1@1.3.91+b559734419 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-sound-api-v1@1.0.23+6573ed8c19 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+fabric-tag-api-v1@1.3.1+1eb36c0719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transfer-api-v1@5.4.5+9eaf054019 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabric-transitive-access-wideners-v1@6.2.0+45b9699719 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+fabricloader@0.20.1 | installed by itself, holds 1 | protects nothing | trusted | verified in this version
+lithium@99.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+mixinextras@0.5.5 | inside fabricloader@0.20.1 | protects nothing | trusted | verified in this version
+nihil@0.2.0 | installed by itself | protects nothing | trusted | NDO itself
+nihil_stranger@1.0.0 | installed by itself, holds 4 | protects nothing | trusted | declared under non-protection for this version
+nihil_stranger_library@1.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+nihil_twin@2.0.0 | inside nihil_stranger@1.0.0 | protects nothing | trusted | declared under non-protection for this version
+nihil_test@0.2.0 | installed by itself | protection | a checked provider decides | declared under providers for this version
+== no-fishing (commit fac1fa4)
+[11:49:19] [Server thread/INFO]: Verified a start without the Common Protection API
+[11:49:23] [Server thread/INFO]: Verified the pause after a late answer
+[11:49:24] [Server thread/INFO]: Verified a start without the fishing injection point
+[11:49:24] [Server thread/INFO]: Verified an ordinary autosave after 1129 ticks
+[11:49:27] [Server thread/INFO]: Verified trust in one version only
+[11:49:27] [Server thread/INFO]: Verified 38 files of Fabric API
+[11:49:28] [Server thread/INFO]: Verified the status of 43 mods: Loaded mods, also those inside other mods: 43. Each line reads: mod | origin | group | trust | reason | line to write.
+[11:49:25] [Server thread/INFO]: Created consequence marker
+[11:49:25] [Server thread/INFO]: Created restart marker
+[11:49:28] [Server thread/INFO]: Treasure without favor 0.0415, with favor 0.05665
+[11:49:28] [Server thread/INFO]: ========= 43 GAME TESTS COMPLETE IN 14.11 s ======================
+[11:49:28] [Server thread/INFO]: All 43 required tests passed :)
+BUILD SUCCESSFUL in 45s
+== client (commit fac1fa4)
+[11:50:33] [Render thread/INFO]: Client smoke test passed with no other mod
+BUILD SUCCESSFUL in 1m 6s
+== sodium-client (commit fac1fa4)
+[11:51:32] [Render thread/INFO]: Client smoke test passed with sodium
+BUILD SUCCESSFUL in 59s
