@@ -134,8 +134,8 @@ Le esecuzioni [51575560555](https://github.com/Rhayz3l/NDO/actions/runs/51575560
 
 ## JAR
 
-`nihil-divine-order-0.2.0.jar`, 260.721 byte
-SHA-256 `f31c659280d1990159ce4c4c6fd4633e6fb8eb8abf01d25da3582ee560966789`
+`nihil-divine-order-0.2.0.jar`, 260.863 byte
+SHA-256 `a77fa0dbd4fc462c205dd9f0fa9230cf16fbb490e127eaca9c276cee14fabebc`
 
 È l'artifact `nihil-divine-order` dell'esecuzione indicata in `verification/0.2.0/ci-results.txt`. Il controllo del suo contenuto fa parte della build.
 
