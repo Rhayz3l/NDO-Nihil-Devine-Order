@@ -1,13 +1,21 @@
 package dev.nihil.divineorder.persistence;
 
 import dev.nihil.divineorder.application.ReligionService.Snapshot;
+import dev.nihil.divineorder.domain.ConsequenceArchive;
+import dev.nihil.divineorder.domain.DivineEvent;
+import dev.nihil.divineorder.domain.DivineMark;
+import dev.nihil.divineorder.domain.DivineRelations.Pair;
 import dev.nihil.divineorder.domain.Divinity;
 import dev.nihil.divineorder.domain.InfluenceArchive;
+import dev.nihil.divineorder.domain.MarkType;
+import dev.nihil.divineorder.domain.Reputation;
+import dev.nihil.divineorder.domain.Standing;
 import dev.nihil.divineorder.domain.DivineOpportunity.Area;
 import dev.nihil.divineorder.domain.DivineOpportunity.Outcome;
 import dev.nihil.divineorder.domain.ManifestationType.Category;
 import dev.nihil.divineorder.domain.Religion.*;
 import java.io.*;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.util.*;
@@ -17,7 +25,7 @@ import static java.nio.file.StandardOpenOption.*;
 
 /** Versioned, checksummed world file. Invalid existing data is never replaced with an empty state. */
 public final class ReligionStore {
-    private static final int MAGIC = 0x4E444F31, VERSION = 3, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
+    private static final int MAGIC = 0x4E444F31, VERSION = 4, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
     private static final class UnsupportedVersion extends IOException {
         UnsupportedVersion(int version) { super("Unsupported religion data version: " + version); }
     }
@@ -56,6 +64,8 @@ public final class ReligionStore {
         if (size < 16 || size > MAX_BYTES) throw new IOException("Invalid religion file size: " + size);
         byte[] bytes = Files.readAllBytes(source);
         var crc = new CRC32C(); crc.update(bytes, 0, bytes.length - 8);
+        // A damaged file is recoverable from the backup. Only an intact file can claim a future version.
+        if (ByteBuffer.wrap(bytes, bytes.length - 8, 8).getLong() != crc.getValue()) throw new IOException("Religion checksum mismatch");
         try (var in = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (in.readInt() != MAGIC) throw new IOException("Invalid religion data magic");
             int version = in.readInt();
@@ -87,8 +97,9 @@ public final class ReligionStore {
                 if (villages.put(key, value) != null) throw new IOException("Duplicate village");
             }
             InfluenceArchive influence = version >= 3 ? readInfluence(in) : InfluenceArchive.empty();
-            if (in.readLong() != crc.getValue() || in.available() != 0) throw new IOException("Religion checksum or length mismatch");
-            return new Snapshot(players, villages, influence);
+            ConsequenceArchive consequences = version >= 4 ? readConsequences(in) : ConsequenceArchive.empty();
+            if (in.available() != 8) throw new IOException("Religion data length mismatch");
+            return new Snapshot(players, villages, influence, consequences);
         } catch (IllegalArgumentException ex) { throw new IOException("Invalid religion data", ex); }
     }
     private static Area area(DataInputStream in) throws IOException {
@@ -143,6 +154,73 @@ public final class ReligionStore {
             out.writeUTF(incident.outcome().name()); out.writeLong(incident.tick());
         }
     }
+    /** Version 4. Marks and events use their namespaced identifiers. */
+    private static ConsequenceArchive readConsequences(DataInputStream in) throws IOException {
+        long time = in.readLong();
+        var marks = new HashMap<UUID, Map<Divinity, DivineMark>>();
+        for (int n = count(in); n > 0; n--) {
+            UUID player = uuid(in);
+            var mark = new DivineMark(MarkType.byId(in.readUTF()), in.readLong(), in.readLong());
+            if (marks.computeIfAbsent(player, ignored -> new EnumMap<>(Divinity.class)).put(mark.type().divinity(), mark) != null)
+                throw new IOException("Duplicate mark");
+        }
+        var relations = new HashMap<Pair, Standing>();
+        for (int n = count(in); n > 0; n--) {
+            var pair = new Pair(Divinity.valueOf(in.readUTF()), Divinity.valueOf(in.readUTF()));
+            if (relations.put(pair, new Standing(in.readInt(), in.readLong())) != null) throw new IOException("Duplicate relation");
+        }
+        var reputation = new HashMap<Reputation.Key, Standing>();
+        for (int n = count(in); n > 0; n--) {
+            var key = new Reputation.Key(uuid(in), new Village(in.readUTF(), in.readLong()));
+            if (reputation.put(key, new Standing(in.readInt(), in.readLong())) != null) throw new IOException("Duplicate reputation");
+        }
+        var events = new ArrayList<DivineEvent>();
+        int length = in.readInt();
+        if (length < 0 || length > ConsequenceArchive.MAX_EVENTS) throw new IOException("Invalid event count");
+        for (int i = 0; i < length; i++) {
+            UUID id = uuid(in); var key = eventKey(in);
+            var site = new DivineEvent.Site(in.readUTF(), in.readInt(), in.readInt(), in.readInt());
+            events.add(new DivineEvent(id, key.type(), key.divinity(), key.other(), site, in.readLong(), in.readLong()));
+        }
+        var cooldowns = new HashMap<DivineEvent.Key, Long>();
+        for (int n = count(in); n > 0; n--) if (cooldowns.put(eventKey(in), in.readLong()) != null) throw new IOException("Duplicate event cooldown");
+        return new ConsequenceArchive(time, marks, relations, reputation, events, cooldowns);
+    }
+    private static DivineEvent.Key eventKey(DataInputStream in) throws IOException {
+        var type = DivineEvent.Type.byId(in.readUTF()); var divinity = Divinity.valueOf(in.readUTF()); String other = in.readUTF();
+        return new DivineEvent.Key(type, divinity, other.isEmpty() ? null : Divinity.valueOf(other));
+    }
+    private static void eventKey(DataOutputStream out, DivineEvent.Key key) throws IOException {
+        out.writeUTF(key.type().id()); out.writeUTF(key.divinity().name()); out.writeUTF(key.other() == null ? "" : key.other().name());
+    }
+    private static void writeConsequences(DataOutputStream out, ConsequenceArchive a) throws IOException {
+        int marks = 0;
+        for (var values : a.marks().values()) marks += values.size();
+        if (marks > LIMIT || a.reputation().size() > LIMIT) throw new IOException("Too many consequence records");
+        out.writeLong(a.gameTime());
+        out.writeInt(marks);
+        for (var entry : a.marks().entrySet()) for (var mark : entry.getValue().values()) {
+            uuid(out, entry.getKey()); out.writeUTF(mark.type().id()); out.writeLong(mark.since()); out.writeLong(mark.until());
+        }
+        out.writeInt(a.relations().size());
+        for (var entry : a.relations().entrySet()) {
+            out.writeUTF(entry.getKey().first().name()); out.writeUTF(entry.getKey().second().name()); standing(out, entry.getValue());
+        }
+        out.writeInt(a.reputation().size());
+        for (var entry : a.reputation().entrySet()) {
+            uuid(out, entry.getKey().player());
+            out.writeUTF(entry.getKey().village().dimension()); out.writeLong(entry.getKey().village().origin()); standing(out, entry.getValue());
+        }
+        out.writeInt(a.events().size());
+        for (var event : a.events()) {
+            uuid(out, event.id()); eventKey(out, event.key());
+            out.writeUTF(event.site().dimension()); out.writeInt(event.site().x()); out.writeInt(event.site().y()); out.writeInt(event.site().z());
+            out.writeLong(event.start()); out.writeLong(event.end());
+        }
+        out.writeInt(a.cooldowns().size());
+        for (var entry : a.cooldowns().entrySet()) { eventKey(out, entry.getKey()); out.writeLong(entry.getValue()); }
+    }
+    private static void standing(DataOutputStream out, Standing s) throws IOException { out.writeInt(s.value()); out.writeLong(s.updated()); }
     private static int count(DataInputStream in) throws IOException {
         int n = in.readInt();
         if (n < 0 || n > LIMIT) throw new IOException("Invalid record count");
@@ -169,6 +247,7 @@ public final class ReligionStore {
                 for (var d : Divinity.values()) out.writeInt(entry.getValue().support().get(d));
             }
             writeInfluence(out, snapshot.influence());
+            writeConsequences(out, snapshot.consequences());
             var crc = new CRC32C(); crc.update(buffer.toByteArray());
             out.writeLong(crc.getValue());
         }
@@ -180,12 +259,14 @@ public final class ReligionStore {
             Files.write(temp, data);
             try (var channel = FileChannel.open(temp, WRITE)) { channel.force(true); }
             boolean mainValid = false;
+            // The file whose content this save and the next one replace.
+            Path last = null;
             if (!Files.notExists(file)) {
-                try { read(file); mainValid = true; }
+                try { read(file); mainValid = true; last = file; }
                 catch (UnsupportedVersion e) { throw e; }
                 catch (IOException invalidMain) {
                     // Never rotate an invalid main over the last good backup.
-                    try { read(backup()); }
+                    try { read(backup()); last = backup(); }
                     catch (IOException invalidBackup) {
                         invalidMain.addSuppressed(invalidBackup);
                         throw new IOException("Refusing to overwrite unrecoverable religion data", invalidMain);
@@ -194,12 +275,30 @@ public final class ReligionStore {
                 }
             } else if (!Files.notExists(backup())) {
                 // A missing main with an invalid backup is also unrecoverable.
-                read(backup());
+                read(backup()); last = backup();
             }
+            if (last != null) keepOlderVersion(last);
             if (mainValid) atomicCopy(file, backup(), "nihil-backup-");
             Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING);
             recoveryPending = false;
         } finally { Files.deleteIfExists(temp); }
+    }
+
+    /**
+     * Keeps the last file that an older release can open, because the second save replaces it also as backup. A copy
+     * from an earlier migration is never replaced: the next one gets a number.
+     */
+    private void keepOlderVersion(Path last) throws IOException {
+        int version;
+        try (var in = new DataInputStream(Files.newInputStream(last))) { in.readInt(); version = in.readInt(); }
+        if (version >= VERSION) return;
+        var name = file.getFileName() + ".v" + version;
+        var kept = file.resolveSibling(name);
+        for (int n = 2; !Files.notExists(kept); n++) {
+            if (Files.mismatch(last, kept) < 0) return;
+            kept = file.resolveSibling(name + "-" + n);
+        }
+        atomicCopy(last, kept, "nihil-version-");
     }
 
     private void preserveRejectedMain() throws IOException {

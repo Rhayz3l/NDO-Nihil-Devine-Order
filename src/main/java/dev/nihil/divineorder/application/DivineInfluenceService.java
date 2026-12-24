@@ -11,7 +11,8 @@ import java.util.*;
 
 /** Server-thread, session-only coordinator. Candidates must be prevalidated by the platform. */
 public final class DivineInfluenceService {
-    public static final int MAX_PENDING = 128, AREA_ADMISSIONS = 4, ATTEMPTS_PER_TICK = 8, EXPIRIES_PER_TICK = 32;
+    public static final int MAX_PENDING = 128, AREA_ADMISSIONS = 4, ATTEMPTS_PER_TICK = 8, EXPIRIES_PER_TICK = 32,
+        MAX_INCIDENTS = 1024;
     public static final long AREA_WINDOW = 1200;
     private record Pair(UUID player, Divinity divinity) {}
     private record Expiry(long tick, UUID id, Area area) {}
@@ -95,7 +96,40 @@ public final class DivineInfluenceService {
     private DivineOpportunity update(DivineOpportunity opportunity) {
         if (opportunity.terminal()) remove(opportunity);
         else active.put(opportunity.id(), opportunity);
+        // Also covers a running attempt interrupted by expiry, logout or a change of patron or world.
+        if (opportunity.state() == State.PARTIAL || opportunity.state() == State.UNCERTAIN) record(opportunity);
         return opportunity;
+    }
+    private void record(DivineOpportunity o) {
+        if (incidents.size() >= MAX_INCIDENTS)
+            incidents.values().stream().min(Comparator.comparingLong(InfluenceArchive.Incident::tick)
+                .thenComparing(InfluenceArchive.Incident::attempt)).ifPresent(oldest -> incidents.remove(oldest.attempt()));
+        incidents.put(o.attemptId(), new InfluenceArchive.Incident(o.id(), o.selection().manifestationId(), o.attemptId(),
+            Outcome.valueOf(o.state().name()), Math.max(0, lastTick)));
+        dirty = true;
+    }
+    /** Most recent first, for administrative review. Incidents are never retried or compensated. */
+    public List<InfluenceArchive.Incident> incidents() {
+        return incidents.values().stream().sorted(Comparator.comparingLong(InfluenceArchive.Incident::tick).reversed()
+            .thenComparing(InfluenceArchive.Incident::attempt)).toList();
+    }
+    /** Explicit administrative acknowledgement. */
+    public int acknowledgeIncidents() {
+        int count = incidents.size();
+        if (count > 0) { incidents.clear(); dirty = true; }
+        return count;
+    }
+    /** The opportunity while it can still progress at this tick. */
+    public Optional<DivineOpportunity> find(UUID id, long tick) {
+        var o = active.get(Objects.requireNonNull(id));
+        return o == null || !o.liveAt(tick) ? Optional.empty() : Optional.of(o);
+    }
+    /** Closes an opportunity that has not started. A running attempt can only be finished. */
+    public boolean cancel(UUID id) {
+        var o = active.get(Objects.requireNonNull(id));
+        if (o == null || o.state() == State.RUNNING) return false;
+        update(o.cancel());
+        return true;
     }
     private DivineOpportunity live(UUID id, long tick) {
         var o = active.get(Objects.requireNonNull(id));
@@ -206,12 +240,7 @@ public final class DivineInfluenceService {
         var o = live(id, tick);
         if (o == null || o.state() != State.RUNNING || outcome == null ||
             !Objects.equals(o.attemptId(), attempt)) return Optional.empty();
-        var finished = o.finish(outcome, tick);
-        if (outcome == Outcome.PARTIAL || outcome == Outcome.UNCERTAIN) {
-            incidents.put(o.attemptId(), new InfluenceArchive.Incident(o.id(), o.selection().manifestationId(), o.attemptId(), outcome, tick));
-            dirty = true;
-        }
-        return Optional.of(update(finished));
+        return Optional.of(update(o.finish(outcome, tick)));
     }
     /** Bounded expiry work, including area admission cleanup. */
     public void tick(long tick) {

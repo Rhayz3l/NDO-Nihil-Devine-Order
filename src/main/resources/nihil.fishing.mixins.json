@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "package": "dev.nihil.divineorder.mixin",
+  "plugin": "dev.nihil.divineorder.platform.FishingHookProbe",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["FishingLuckMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

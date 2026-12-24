@@ -24,20 +24,50 @@ public final class ReligionCommands {
                     return 1;
                 }));
             }
+            policy.then(Commands.literal("status").executes(ctx -> {
+                // The console stands nowhere, but its owner needs the mods all the same.
+                var p = ctx.getSource().getPlayer();
+                boolean enabled = p == null || ReligionSessions.influence(p.server).areaEnabled(InfluenceProtection.area(p.serverLevel(), p.blockPosition()));
+                if (p != null) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.area",
+                    ReligionText.text(enabled ? "message.nihil.influence.enabled" : "message.nihil.influence.disabled")), false);
+                var setup = InfluenceProtection.setup();
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mods", setup.mods().size()), false);
+                for (var found : setup.mods()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.mod", InfluenceProtection.explain(found)), false);
+                var silent = InfluenceProtection.silent(); var unknown = InfluenceProtection.unclassified(); var undecidable = InfluenceProtection.undecidable();
+                var silentOres = InfluenceProtection.uncovered(WorldProtection.Operation.REVEAL);
+                boolean denied = !InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK).isEmpty();
+                if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", InfluenceProtection.entries(silent), InfluenceProtection.CONFIG), false);
+                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", InfluenceProtection.CONFIG, String.join(",", unknown)), false);
+                if (!undecidable.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.undecidable", InfluenceProtection.CONFIG, String.join("; ", undecidable)), false);
+                if (!denied && !silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
+                boolean paused = InfluenceProtection.paused(ctx.getSource().getServer());
+                if (paused) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.paused"), false);
+                return enabled && !paused && !denied ? 1 : 0;
+            }));
+            policy.then(Commands.literal("incidents").executes(ctx -> {
+                var incidents = ReligionSessions.influence(ctx.getSource().getServer()).incidents();
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.incidents", incidents.size()), false);
+                for (var incident : incidents.subList(0, Math.min(incidents.size(), 10)))
+                    ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.incident", incident.outcome().name(), incident.tick(), incident.attempt().toString()), false);
+                return incidents.size();
+            }).then(Commands.literal("acknowledge").executes(ctx -> {
+                int count = ReligionSessions.influence(ctx.getSource().getServer()).acknowledgeIncidents();
+                ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.incidents.acknowledged", count), true);
+                return count;
+            })));
             root.then(policy);
             var follow = Commands.literal("follow");
             for (var d : Divinity.values()) {
                 follow.then(Commands.literal(d.name().toLowerCase(Locale.ROOT)).executes(ctx -> {
                     var p = ctx.getSource().getPlayerOrException();
-                    ReligionSessions.state(p.server).affiliate(p.getUUID(), d);
                     tell(p, "message.nihil.followed", ReligionText.name(d));
+                    DivineRites.affiliate(p, d);
                     open(p); return 1;
                 }));
             }
             dispatcher.register(root.then(follow).then(Commands.literal("leave").executes(ctx -> {
                 var p = ctx.getSource().getPlayerOrException();
-                ReligionSessions.state(p.server).affiliate(p.getUUID(), null);
-                tell(p, "message.nihil.left"); open(p); return 1;
+                tell(p, "message.nihil.left"); DivineRites.affiliate(p, null); open(p); return 1;
             })));
         });
     }
@@ -54,6 +84,7 @@ public final class ReligionCommands {
                 .withStyle(s -> s.withColor(d.color).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/nihil follow " + d.name().toLowerCase(Locale.ROOT))));
             p.sendSystemMessage(line);
         }
+        ReligionText.influence(InfluenceNetworking.view(p, null)).forEach(p::sendSystemMessage);
         p.sendSystemMessage(ReligionText.text("screen.nihil.leave_link").withStyle(s -> s.withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/nihil leave"))));
     }
 }

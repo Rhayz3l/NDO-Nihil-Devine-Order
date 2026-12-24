@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "nihil_stranger",
+  "version": "1.0.0",
+  "name": "Stranger",
+  "description": "Says nothing about what it does to the world.",
+  "environment": "*",
+  "jars": [
+    { "file": "META-INF/jars/library.jar" },
+    { "file": "META-INF/jars/lithium.jar" },
+    { "file": "META-INF/jars/module.jar" },
+    { "file": "META-INF/jars/twin-1.jar" },
+    { "file": "META-INF/jars/twin-2.jar" }
+  ]
+}

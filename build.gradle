@@ -2,20 +2,46 @@ plugins {
     id 'fabric-loom' version '1.11.8'
 }
 group = 'dev.nihil.divineorder'
-version = '0.1.0'
+version = '0.2.0'
 base { archivesName = 'nihil-divine-order' }
-repositories { mavenCentral(); maven { url = 'https://maven.fabricmc.net/' } }
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.nucleoid.xyz/'; content { includeGroup 'eu.pb4' } }
+    maven { url = 'https://api.modrinth.com/maven'; content { includeGroup 'maven.modrinth' } }
+}
+// Mods of other authors, used only to check that NDO works next to them. None of them is distributed.
+configurations { compatibilityServer { transitive = false }; compatibilityClient { transitive = false }; fabricApiDownloads { transitive = false } }
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.1'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.20.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+    // The one file that people install, with its modules inside.
+    productionRuntimeMods('net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1') { transitive = false }
+    // That file does not contain the module that starts the Game Tests.
+    productionRuntimeMods(fabricApi.module('fabric-gametest-api-v1', '0.116.19+1.21.1')) { transitive = false }
+    // The same file from both places where people get it, as it is. NDO recognizes it by its content.
+    fabricApiDownloads 'net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1'
+    fabricApiDownloads 'maven.modrinth:fabric-api:0.116.19+1.21.1'
+    // Optional at run time: the development runs have it, the plain production runs do not.
+    modCompileOnly('eu.pb4:common-protection-api:1.0.0') { transitive = false }
+    modLocalRuntime('eu.pb4:common-protection-api:1.0.0') { transitive = false }
+    compatibilityServer 'eu.pb4:common-protection-api:1.0.0'
+    compatibilityServer 'maven.modrinth:flan:1.21.1-1.11.0'
+    compatibilityServer 'maven.modrinth:lithium:mc1.21.1-0.15.4-fabric'
+    compatibilityServer 'maven.modrinth:ferrite-core:7.0.2-hotfix-fabric'
+    compatibilityClient 'maven.modrinth:sodium:mc1.21.1-0.6.13-fabric'
     testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 java { toolchain { languageVersion = JavaLanguageVersion.of(21) }; withSourcesJar() }
 tasks.withType(JavaCompile).configureEach { options.release = 21 }
-test { useJUnitPlatform() }
+test {
+    useJUnitPlatform()
+    inputs.files configurations.fabricApiDownloads
+    doFirst { systemProperty 'nihil.fabric-api', configurations.fabricApiDownloads.asPath }
+}
 processResources { inputs.property 'version', project.version; filesMatching('fabric.mod.json') { expand version: project.version } }
 
 sourceSets {
@@ -23,6 +49,8 @@ sourceSets {
         compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
         runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
     }
+    // The code of one library in the stranger below. It knows neither Minecraft nor NDO.
+    stranger { java.srcDirs = ['src/gametest/stranger/java']; resources.srcDirs = [] }
 }
 loom {
     mods {
@@ -38,4 +66,97 @@ loom {
             runDir 'build/gametest'
         }
     }
+}
+
+// Runs the distributed JAR, not the development classes, on a real Fabric server and client.
+tasks.withType(AbstractArchiveTask).configureEach { preserveFileTimestamps = false; reproducibleFileOrder = true }
+def gametestJar = tasks.register('gametestJar', Jar) {
+    from sourceSets.gametest.output
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = gametestJar.flatMap { it.archiveFile }
+    classpath.from sourceSets.main.output
+    addNestedDependencies = false
+    archiveClassifier = 'gametest'
+    destinationDirectory = layout.buildDirectory.dir('gametest-libs')
+}
+// A mod that nobody has classified. Inside it are a library with code and a Java service, Lithium in a version that does
+// not exist, a file with the name of a Fabric API module, and two versions of one more mod.
+def strangerParts = ['library', 'lithium', 'module', 'twin-1', 'twin-2'].collect { part ->
+    tasks.register("strangerPart-$part", Jar) {
+        from "src/gametest/stranger/$part"
+        if (part == 'library') from sourceSets.stranger.output
+        archiveFileName = part + '.jar'
+        destinationDirectory = layout.buildDirectory.dir('devlibs/stranger')
+    }
+}
+def strangerJar = tasks.register('strangerJar', Jar) {
+    from 'src/gametest/stranger/mod'
+    into('META-INF/jars') { from strangerParts }
+    archiveFileName = 'stranger.jar'
+    destinationDirectory = layout.buildDirectory.dir('gametest-libs')
+}
+// What an administrator writes after checking a mod. The provider of the tests needs a line like every other provider.
+def protectionFile = { File directory, String text ->
+    def file = new File(directory, 'config/nihil-protection.properties')
+    file.parentFile.mkdirs()
+    file.text = text
+}
+def checkedProvider = 'providers=nihil_test@0.2.0\n'
+def harmless = { Collection<String> mods -> 'non-protection=' + mods.join(',') + '\n' }
+// Not a part of the Fabric API that people install, so NDO does not know it.
+def testModule = 'fabric-gametest-api-v1@2.0.6+6fc22b9919'
+tasks.matching { it.name == 'runGametest' }.configureEach {
+    doFirst {
+        // Loom rewrites the modules of Fabric API for development, so here they are not the files that NDO verified.
+        def modules = configurations.detachedConfiguration(dependencies.create('net.fabricmc.fabric-api:fabric-api:0.116.19+1.21.1')).incoming.resolutionResult.allComponents
+            .collect { it.moduleVersion }.findAll { it.group == 'net.fabricmc.fabric-api' }.collect { it.name + '@' + it.version }
+        protectionFile(file('build/gametest'), checkedProvider + harmless(modules))
+    }
+}
+def productionServer = { String name, String directory, Closure more ->
+    tasks.register(name, net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        installerVersion = '1.0.3'
+        mods.from remapGametestJar
+        jvmArgs.add '-Dfabric-api.gametest'
+        runDir = layout.buildDirectory.dir(directory)
+        configure more
+    }
+}
+productionServer('runProductionGametest', 'production-server') { doFirst { protectionFile(runDir.get().asFile, checkedProvider + harmless([testModule])) } }
+productionServer('runCompatibilityGametest', 'compatibility-server') {
+    mods.from configurations.compatibilityServer
+    mods.from strangerJar
+    // Every other mod of this server must work without a line, also those inside Fabric API, Fabric Loader and Flan. Here the
+    // real Lithium is installed, so the loader leaves out the one inside the stranger.
+    doFirst {
+        protectionFile(runDir.get().asFile, checkedProvider + harmless([testModule, 'nihil_stranger@1.0.0', 'nihil_stranger_library@1.0.0',
+            'fabric-sound-api-v1@1.0.23+6573ed8c19', 'nihil_twin@2.0.0']))
+    }
+}
+// No configuration at all.
+productionServer('runStrangerGametest', 'stranger-server') {
+    mods.from strangerJar
+    jvmArgs.add '-Dnihil.expect-stranger=true'
+}
+productionServer('runGametestWithoutFishingHook', 'no-fishing-server') {
+    jvmArgs.add '-Dnihil.no-fishing-hook=true'
+    doFirst { protectionFile(runDir.get().asFile, checkedProvider + harmless([testModule])) }
+}
+def productionClient = { String name, String directory, Closure more ->
+    tasks.register(name, net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+        mods.from remapGametestJar
+        jvmArgs.add '-Dnihil.client-smoke=true'
+        useXVFB = System.getenv('CI') != null
+        runDir = layout.buildDirectory.dir(directory)
+        doFirst { protectionFile(runDir.get().asFile, harmless([testModule])) }
+        configure more
+    }
+}
+productionClient('runProductionClient', 'production-client') {}
+productionClient('runCompatibilityClient', 'compatibility-client') {
+    mods.from configurations.compatibilityClient
+    jvmArgs.add '-Dnihil.expect-mod=sodium'
 }

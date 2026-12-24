@@ -1,0 +1,76 @@
+Twelve restarts, each in a new world (commit 87ae859, runs 51585693643 and 51585701264), the even ones with an overloaded processor.
+The curse and the event last 6000 ticks. The number of ticks in one run depends on the machine, so they can end before or after the restart.
+-- run 1
+cycle 1 first: Created consequence marker at tick 1214
+cycle 1 first: 43 required tests passed :)
+cycle 1 first: Stopped at tick 2092 with 31 consequences
+cycle 1 second: Verified restored consequences and event: 31 lines are the same
+cycle 1 second: 43 required tests passed :)
+cycle 1 second: Stopped at tick 2193 with 35 consequences
+cycle 2 first: Created consequence marker at tick 1941
+cycle 2 first: 43 required tests passed :)
+cycle 2 first: Stopped at tick 3425 with 26 consequences
+cycle 2 second: Verified restored consequences and event: 26 lines are the same
+cycle 2 second: 43 required tests passed :)
+cycle 2 second: Stopped at tick 4049 with 21 consequences
+cycle 3 first: Created consequence marker at tick 1073
+cycle 3 first: 43 required tests passed :)
+cycle 3 first: Stopped at tick 1825 with 32 consequences
+cycle 3 second: Verified restored consequences and event: 32 lines are the same
+cycle 3 second: 43 required tests passed :)
+cycle 3 second: Stopped at tick 2846 with 22 consequences
+cycle 4 first: Created consequence marker at tick 2081
+cycle 4 first: 43 required tests passed :)
+cycle 4 first: Stopped at tick 3474 with 27 consequences
+cycle 4 second: Verified restored consequences and event: 27 lines are the same
+cycle 4 second: 43 required tests passed :)
+cycle 4 second: Stopped at tick 5234 with 18 consequences
+cycle 5 first: Created consequence marker at tick 1140
+cycle 5 first: 43 required tests passed :)
+cycle 5 first: Stopped at tick 1881 with 32 consequences
+cycle 5 second: Verified restored consequences and event: 32 lines are the same
+cycle 5 second: 43 required tests passed :)
+cycle 5 second: Stopped at tick 3178 with 32 consequences
+cycle 6 first: Created consequence marker at tick 1720
+cycle 6 first: 43 required tests passed :)
+cycle 6 first: Stopped at tick 3171 with 26 consequences
+cycle 6 second: Verified restored consequences and event: 26 lines are the same
+cycle 6 second: 43 required tests passed :)
+cycle 6 second: Stopped at tick 7661 with 19 consequences
+-- run 2
+cycle 1 first: Created consequence marker at tick 1257
+cycle 1 first: 43 required tests passed :)
+cycle 1 first: Stopped at tick 2031 with 32 consequences
+cycle 1 second: Verified restored consequences and event: 32 lines are the same
+cycle 1 second: 43 required tests passed :)
+cycle 1 second: Stopped at tick 2798 with 22 consequences
+cycle 2 first: Created consequence marker at tick 1893
+cycle 2 first: 43 required tests passed :)
+cycle 2 first: Stopped at tick 3342 with 22 consequences
+cycle 2 second: Verified restored consequences and event: 22 lines are the same
+cycle 2 second: 43 required tests passed :)
+cycle 2 second: Stopped at tick 2607 with 30 consequences
+cycle 3 first: Created consequence marker at tick 1129
+cycle 3 first: 43 required tests passed :)
+cycle 3 first: Stopped at tick 2031 with 31 consequences
+cycle 3 second: Verified restored consequences and event: 31 lines are the same
+cycle 3 second: 43 required tests passed :)
+cycle 3 second: Stopped at tick 3212 with 34 consequences
+cycle 4 first: Created consequence marker at tick 1581
+cycle 4 first: 43 required tests passed :)
+cycle 4 first: Stopped at tick 2861 with 27 consequences
+cycle 4 second: Verified restored consequences and event: 27 lines are the same
+cycle 4 second: 43 required tests passed :)
+cycle 4 second: Stopped at tick 2939 with 30 consequences
+cycle 5 first: Created consequence marker at tick 1680
+cycle 5 first: 43 required tests passed :)
+cycle 5 first: Stopped at tick 2512 with 31 consequences
+cycle 5 second: Verified restored consequences and event: 31 lines are the same
+cycle 5 second: 43 required tests passed :)
+cycle 5 second: Stopped at tick 2089 with 35 consequences
+cycle 6 first: Created consequence marker at tick 1434
+cycle 6 first: 43 required tests passed :)
+cycle 6 first: Stopped at tick 2635 with 27 consequences
+cycle 6 second: Verified restored consequences and event: 27 lines are the same
+cycle 6 second: 43 required tests passed :)
+cycle 6 second: Stopped at tick 2545 with 32 consequences

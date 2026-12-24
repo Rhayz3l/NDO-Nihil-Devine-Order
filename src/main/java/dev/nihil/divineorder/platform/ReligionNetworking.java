@@ -86,21 +86,22 @@ public final class ReligionNetworking {
         PayloadTypeRegistry.playS2C().register(View.TYPE, View.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE, (request, context) -> {
             var p = context.player();
-            var service = ReligionSessions.state(p.server);
             if (!gate.allow(p.getUUID(), p.server.overworld().getGameTime())) return;
             switch (request.action) {
                 case "open" -> {}
-                case "leave" -> service.affiliate(p.getUUID(), null);
+                case "leave" -> DivineRites.affiliate(p, null);
                 case "follow" -> {
-                    service.affiliate(p.getUUID(), Divinity.valueOf(request.deity));
+                    DivineRites.affiliate(p, Divinity.valueOf(request.deity));
                 }
                 default -> { return; }
             }
             open(p, null);
         });
     }
-    public static boolean open(ServerPlayer p, VillageInfo village) {
+    public static boolean open(ServerPlayer p, VillageInfo village) { return open(p, village, null); }
+    static boolean open(ServerPlayer p, VillageInfo village, Religion.Village key) {
         if (!ServerPlayNetworking.canSend(p, View.TYPE)) return false;
+        InfluenceNetworking.send(p, key);
         var state = ReligionSessions.state(p.server).player(p.getUUID());
         var values = new ArrayList<Integer>();
         for (var d : Divinity.values()) values.add(state.affinities().get(d));

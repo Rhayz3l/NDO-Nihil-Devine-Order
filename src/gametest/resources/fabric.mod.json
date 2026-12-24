@@ -1,9 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "nihil_test",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "NDO Game Tests",
-  "environment": "server",
-  "entrypoints": { "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest"] },
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.nihil.divineorder.platform.Stranger"],
+    "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest",
+      "dev.nihil.divineorder.platform.ProtectionGameTest", "dev.nihil.divineorder.platform.AuthorizationGameTest",
+      "dev.nihil.divineorder.platform.TrustGameTest"],
+    "client": ["dev.nihil.divineorder.client.ClientSmokeTest"],
+    "nihil:protection": ["dev.nihil.divineorder.platform.TestProtection"]
+  },
+  "mixins": ["nihil_test.mixins.json"],
   "depends": { "nihil": "*" }
 }

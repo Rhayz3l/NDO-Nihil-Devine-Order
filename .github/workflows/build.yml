@@ -1,0 +1,96 @@
+name: build
+on:
+  push:
+    branches: [main, 'arena/**']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  checks: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Build and unit tests
+        run: |
+          set -o pipefail
+          ./gradlew build --stacktrace --console=plain 2>&1 | tee build.log
+          python3 - <<'PY' | tee -a build.log
+          import glob, xml.etree.ElementTree as xml
+          suites = [xml.parse(path).getroot() for path in glob.glob('build/test-results/test/*.xml')]
+          print('JUnit:', ', '.join(f"{sum(int(s.get(key)) for s in suites)} {key}" for key in ('tests', 'failures', 'errors', 'skipped')))
+          PY
+          sha256sum build/libs/*[0-9].jar | tee -a build.log
+          python3 verification/verify-jar.py build/libs/nihil-divine-order-*[0-9].jar | tee -a build.log
+      - name: Game tests
+        run: |
+          set -o pipefail
+          ./gradlew runGametest --console=plain 2>&1 | tee gametest.log
+          # The second run starts from the saved world and checks what survived the restart.
+          ./gradlew runGametest --console=plain 2>&1 | tee restart.log
+          for line in 'Verified restored restart marker' 'Verified restored consequences and event' 'Verified the Common Protection API' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only' 'rewritten files of Fabric API are refused' 'Verified the status of'; do
+            grep -q "$line" restart.log || { echo "Missing after restart: $line" | tee -a restart.log; exit 1; }
+          done
+      - name: Production servers with the distributed JAR
+        run: |
+          set -o pipefail
+          run() {
+            task=$1 log=$2; shift 2
+            timeout 600 ./gradlew "$task" --console=plain 2>&1 | tee "$log"
+            for line in "$@"; do grep -q "$line" "$log" || { echo "Missing in $task: $line" | tee -a "$log"; exit 1; }; done
+          }
+          # NDO and Fabric API alone, then next to other mods, then with a mod that nobody has classified, then on a hook class without the expected call.
+          run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave' 'Verified the pause after a late answer' \
+            'Verified 38 files of Fabric API' 'Verified the status of'
+          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified trusted mods' 'Verified a mod declared by the owner' 'Verified a real claim of Flan' \
+            'Verified that a blocking provider is never called' 'Verified trust in one version only' 'Verified the status of' \
+            'Verified that a trusted mod does not vouch for .*nihil_stranger_library' 'Verified 38 files of Fabric API'
+          run runStrangerGametest stranger.log 'Verified that an unclassified mod stops every manifestation' 'Verified trust in one version only' \
+            'Verified that a trusted mod does not vouch for .*lithium@99' 'Verified 38 files of Fabric API' 'Verified the status of'
+          run runGametestWithoutFishingHook no-fishing.log 'Verified a start without the fishing injection point'
+      - name: Production clients with the distributed JAR
+        run: |
+          set -o pipefail
+          for kind in production compatibility; do
+            mkdir -p "build/$kind-client" && echo 'onboardAccessibility:false' > "build/$kind-client/options.txt"
+          done
+          timeout 400 ./gradlew runProductionClient --console=plain 2>&1 | tee client.log
+          grep -q 'Client smoke test passed with no other mod' client.log
+          timeout 400 ./gradlew runCompatibilityClient --console=plain 2>&1 | tee sodium-client.log
+          grep -q 'Client smoke test passed with sodium' sodium-client.log
+      - name: Upload JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: nihil-divine-order
+          path: build/libs/*.jar
+          if-no-files-found: error
+      - name: Publish log excerpt as a check run
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
+              if not os.path.exists(name + '.log'): continue
+              text = open(name + '.log', errors='replace').read()
+              # The tail alone can miss the early results.
+              results = '\n'.join(line[:400] for line in text.splitlines() if 'Verified' in line)
+              body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
+                      'output': {'title': 'Gradle output', 'summary': 'Results and tail of the Gradle log', 'text': '```\n' + (results[:12000] + '\n\n' + text[-45000:]).strip() + '\n```'}}
+              subprocess.run(['gh', 'api', f"repos/{os.environ['GITHUB_REPOSITORY']}/check-runs", '--input', '-'],
+                             input=json.dumps(body).encode(), check=True, stdout=subprocess.DEVNULL)
+          PY

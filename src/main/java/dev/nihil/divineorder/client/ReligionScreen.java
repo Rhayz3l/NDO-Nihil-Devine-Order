@@ -56,7 +56,16 @@ public final class ReligionScreen extends Screen {
             lines.add(ReligionText.village(view.village()));
             lines.add(Component.literal(" "));
         }
-        for (String key : List.of("screen.nihil.guide.prayer", "screen.nihil.guide.attune", "screen.nihil.guide.rank", "screen.nihil.guide.village")) {
+        var influence = NihilClient.influence();
+        if (influence != null) {
+            lines.add(Component.translatable("screen.nihil.influence"));
+            var active = ReligionText.influence(influence);
+            if (active.isEmpty()) lines.add(Component.translatable("screen.nihil.influence.none"));
+            lines.addAll(active);
+            lines.add(Component.literal(" "));
+        }
+        for (String key : List.of("screen.nihil.guide.prayer", "screen.nihil.guide.attune", "screen.nihil.guide.rank", "screen.nihil.guide.village",
+            "screen.nihil.guide.manifestation", "screen.nihil.guide.marks", "screen.nihil.guide.relations")) {
             lines.add(Component.translatable(key)); lines.add(Component.literal(" "));
         }
         return lines;
