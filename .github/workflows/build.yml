@@ -45,6 +45,7 @@ jobs:
                   print(mod['id'] + '@' + mod['version'], sha(inner), mod.get('environment', '*'), 'jars' if mod.get('jars') else '', mod.get('provides', ''))
           PY
           timeout 600 ./gradlew runStrangerGametest --console=plain 2>&1 | tee stranger.log
+          grep -E "REPRODUCTION|aTrustedModDoesNot|required tests" stranger.log > reproduction.log
           ! grep -q "REPRODUCTION with only the container declared" stranger.log
       - name: Upload JAR
         uses: actions/upload-artifact@v4
@@ -60,7 +61,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('hashes', 'build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
+          for name in ('reproduction', 'build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',
