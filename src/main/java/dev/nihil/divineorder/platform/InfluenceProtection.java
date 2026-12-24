@@ -44,7 +44,8 @@ public final class InfluenceProtection {
         setup = survey(FabricLoader.getInstance());
         // Claim mods register while the game loads, so the result is reported when all of them had the chance.
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-            LOGGER.info("NDO: mods that decide on manifestations {}, mods that protect nothing {}", setup.systems(), setup.trusted());
+            var answering = new TreeSet<>(setup.systems().keySet()); answering.removeAll(uncovered(Operation.REVEAL));
+            LOGGER.info("NDO: mods with a say in manifestations {}, answering through a provider {}, mods that protect nothing {}", setup.systems(), answering, setup.trusted());
             var silent = uncovered(Operation.BLOCK, Kind.PROTECTION); var unknown = uncovered(Operation.BLOCK, Kind.UNKNOWN);
             if (!silent.isEmpty()) LOGGER.warn("NDO: every manifestation is denied, because these protection systems do not answer: {}", silent);
             if (!unknown.isEmpty()) LOGGER.warn("NDO: every manifestation is denied, because nobody has classified these mods. Check each of them. " +
