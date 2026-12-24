@@ -40,7 +40,7 @@ final class ModSurvey {
     /** Its description speaks of protection, but it only passes questions on to the claim mods that register with it. */
     static final String COMMON_API = "common-protection-api";
     /**
-     * Mods that decide on no action of a player. A mod enters this list only when its source was read and the build
+     * Mods that decide on no action of a player. A mod enters this list only when its source was checked and the build
      * runs NDO next to it. For every other mod the owner decides. The rest of the list is the loader and Fabric API.
      */
     static final Set<String> VERIFIED = Set.of(("""

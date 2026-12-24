@@ -35,13 +35,20 @@ I primi sei difetti sono stati riprodotti dall'esecuzione 51550801331 sul commit
 
 I file di partenza sono scritti dalle classi del commit `5f29732`, che dopo la correzione riaprono la copia conservata.
 
+Le dodici manifestazioni sono state rilette nel codice dopo le correzioni, senza trovare altri difetti:
+
+- La ricerca e l'effetto leggono solo chunk già caricati. Nessuna scansione globale: al massimo 256 letture di blocchi per ricerca e 512 per tick.
+- Il permesso è chiesto di nuovo nello stesso tick dell'effetto, dopo la scelta.
+- Un rifiuto o un errore chiude l'opportunità. La preghiera resta valida e nessun'altra manifestazione la sostituisce.
+- Nessuna manifestazione cambia blocchi in modo temporaneo, quindi non c'è nulla da ripristinare nel mondo. Debolezza, permesso di pesca, contorno del minerale e prenotazione del composter scadono da soli.
+
 ## Copertura
 
 - **Manifestazioni**: ognuna delle dodici è eseguita con una preghiera reale sull'altare e ne è verificato l'effetto sul mondo. Per Ptah sono verificati consumo singolo, maturazione, scadenza, cambio di patrono e rifiuto. Per Eris zombie e husk sono provati separatamente. Per Tyche la pesca passa dal tiro di loot reale.
 - **Altre mod**: le mod verificate o dichiarate dall'amministratore non bloccano nulla. Una mod sconosciuta blocca tutto, anche accanto a una protezione che risponde. Una mod di protezione senza risposta blocca blocchi, creature e attrezzi. Un provider vale solo per la propria mod e per quelle che dichiara. Risposta sconosciuta, risposta assente, risposta in ritardo, eccezione, errore di collegamento e stack esaurito negano. Con la Common Protection API sono provati terreno libero, terreno reclamato, animale reclamato, provider che fallisce e provider ritirato.
 - **Flan reale**: un claim creato con il comando di Flan protegge il blocco e l'animale al suo interno, mentre la manifestazione sceglie il bersaglio vicino fuori dal claim. Eliminato il claim, il blocco torna disponibile. Senza la Common Protection API tutto è negato.
 - **Mod non classificata**: un JAR minimo che non dichiara nulla, con una libreria al suo interno, è installato davvero. Senza configurazione nega blocchi, creature e attrezzi. Con la riga `non-protection` smette di bloccare. La libreria non richiede una riga.
-- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, ID non validi, una mod in entrambe le liste o testo illeggibile: rifiutato per intero.
+- **Classificazione**: id, nomi e descrizioni di 21 mod che non parlano di protezione del territorio e 19 che ne parlano, quasi tutte reali. Delle prime sono accettate solo le 6 verificate. File di configurazione con chiavi sconosciute o ripetute, caratteri jolly, ID non validi, una mod in entrambe le liste o testo illeggibile: rifiutato per intero.
 - **Momento del controllo**: un provider che autorizza solo la prima volta permette la scelta ma non l'effetto, per colture, rame, ragnatele, ametista, animali, attrezzi e minerali. Per la pesca il rifiuto è provato alla cattura.
 - **Confini**: altare sull'ultimo blocco di un chunk, con bersagli dentro e fuori. Provate tutte le combinazioni di aree aperte e chiuse, la stessa area aperta in un'altra dimensione e il bordo del mondo, per blocchi e creature.
 - **Client**: in un mondo reale il client riceve il contorno del minerale rivelato, lo mostra nella posizione giusta e lo toglie quando il blocco viene scavato. La prova ha scoperto che il minerale appariva nero, difetto corretto.

@@ -64,7 +64,7 @@ NDO acts only when every installed mod is accounted for. **A mod that NDO does n
 | Protection with a provider | It registered in the Common Protection API or for NDO | Its answer decides |
 | Unknown | Every other mod | Denies until you classify it or it answers |
 
-The list inside NDO holds only mods whose source was read and that the build runs next to NDO: Fabric Loader, Fabric API with its modules, the Common Protection API, Sodium, Lithium, FerriteCore, and the library Lingua Bibliotheca that Flan contains. A library packed inside another mod needs no line of its own when its `fabric.mod.json` starts no code and no mixin. AntiXray hides ores, so it stops only Tyche's reveal.
+The list inside NDO holds only mods whose source was checked for code that decides who may act in the world, and that the build runs next to NDO: Fabric Loader with its library MixinExtras, Fabric API with its modules, the Common Protection API, Sodium, Lithium, FerriteCore, and the library Lingua Bibliotheca that Flan contains. A library packed inside another mod needs no line of its own when its `fabric.mod.json` starts no code and no mixin. AntiXray hides ores, so it stops only Tyche's reveal.
 
 **To classify your mods**, start the server once and run `/nihil influence status`, or read the warnings of NDO in the log. Both list the unknown mods. Check what each of them does, then write its ID in `config/nihil-protection.properties` and restart:
 
