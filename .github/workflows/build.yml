@@ -32,6 +32,7 @@ jobs:
           print('JUnit:', ', '.join(f"{sum(int(s.get(key)) for s in suites)} {key}" for key in ('tests', 'failures', 'errors', 'skipped')))
           PY
           sha256sum build/libs/*[0-9].jar | tee -a build.log
+          python3 verification/verify-jar.py build/libs/nihil-divine-order-*[0-9].jar | tee -a build.log
       - name: Game tests
         run: |
           set -o pipefail

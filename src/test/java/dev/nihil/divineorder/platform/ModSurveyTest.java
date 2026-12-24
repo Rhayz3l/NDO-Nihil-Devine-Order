@@ -285,6 +285,7 @@ class ModSurveyTest {
             "non-protection=create@${version}", "non-protection=create @1.0", "non-protection=create@ 1.0", "protection=estate@1.0",
             // The same decision twice, two different ones about one mod, or one that nobody can make.
             "non-protection=create@1.0,trinkets@1.0,create@1.0", "protection=estate,estate", "providers=goml@1.0, goml@1.0", "non-protection=create@1.0\nnon-protection-despite-description=create@1.0",
+            "providers=trinkets@1.0\nnon-protection=create@1.0,trinkets@1.0", "providers=trinkets@1.0\nnon-protection=trinkets@2.0", "providers=trinkets@1.0\nnon-protection-despite-description=trinkets@1.0",
             "non-protection=flan@1.21.1-1.11.0", "non-protection-despite-description=goml@1.0", "non-protection=trinkets@1.0,openpartiesandclaims@0.25.2")) {
             Files.writeString(file, content);
             assertThrows(IOException.class, () -> ModSurvey.read(file), content);

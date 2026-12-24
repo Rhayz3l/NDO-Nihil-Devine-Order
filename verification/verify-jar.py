@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Check the remapped NDO release without external dependencies."""
+"""Check the remapped NDO release without external dependencies. Takes the path of the JAR, by default the one in release/."""
 import hashlib
 import json
 import re
+import sys
 from pathlib import Path
 import zipfile
 
 root = Path(__file__).resolve().parents[1]
 version = re.search(r"^version = '([^']+)'", (root / "build.gradle").read_text(), re.M)[1]
-jar = root / f"release/nihil-divine-order-{version}.jar"
+jar = Path(sys.argv[1]) if len(sys.argv) > 1 else root / f"release/nihil-divine-order-{version}.jar"
 with zipfile.ZipFile(jar) as archive:
     assert archive.testzip() is None, "Invalid ZIP"
     names = set(archive.namelist())

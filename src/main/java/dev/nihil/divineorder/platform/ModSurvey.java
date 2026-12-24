@@ -173,6 +173,8 @@ final class ModSurvey {
             entries(file, values, OVERRULE_KEY), entries(file, values, PROVIDERS_KEY));
         for (var harmless : List.of(decisions.nonProtection(), decisions.despiteDescription())) for (var entry : harmless) {
             if (decisions.protection().contains(id(entry))) throw new IOException("Both a protection and none in " + file + ": " + id(entry));
+            // Whoever is asked about protection is a protection. Harmless as well, it would pass even when it never answers.
+            if (decisions.providers().stream().anyMatch(other -> id(other).equals(id(entry)))) throw new IOException("Both a provider and harmless in " + file + ": " + id(entry));
             if (KNOWN.contains(id(entry))) throw new IOException("A known claim mod cannot be declared harmless, as in " + file + ": " + entry);
         }
         for (var entry : decisions.nonProtection())

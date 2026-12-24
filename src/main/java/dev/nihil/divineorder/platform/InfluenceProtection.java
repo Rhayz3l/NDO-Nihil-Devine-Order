@@ -177,7 +177,8 @@ public final class InfluenceProtection {
         if (setup.commonApi()) try {
             CommonProtectionBridge.registered().forEach((provider, code) -> {
                 // The API asks all its providers at once, so one that may not be called closes all of them.
-                if (setup.askable().contains(author(code))) answered.add(provider.getNamespace());
+                // It answers for the claim mod whose name it carries and for the mod that holds it, which can be another one.
+                if (setup.askable().contains(author(code))) { answered.add(provider.getNamespace()); answered.add(ModSurvey.id(author(code))); }
                 else if (only == null || only == Kind.PROTECTION) refused.add("provider " + provider + " of " + (author(code).isEmpty() ? "an unknown mod" : author(code)));
             });
         } catch (Exception | LinkageError | AssertionError | StackOverflowError failure) { answered.clear(); refused.add(ModSurvey.COMMON_API); }

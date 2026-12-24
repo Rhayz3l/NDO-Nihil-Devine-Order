@@ -152,14 +152,20 @@ public class ProtectionGameTest implements FabricGameTest {
         // The same claim mod in a version that nobody checked. NDO must not call it even once, because it would hold the server.
         var unchecked = new Setup(installed.systems(), installed.providers(), Set.of(), true, Set.of(), List.of());
         var harmless = new Setup(new TreeMap<>(), installed.providers(), Set.of(), true, Set.of(), List.of());
+        // The provider of one mod can carry the name of another one, as in FTB XMod Compat. Its own mod must answer too.
+        var holder = new TreeMap<>(installed.systems()); holder.put("nihil_test", Kind.PROTECTION);
+        var two = new Setup(holder, installed.providers(), Set.of(), true, installed.askable(), List.of());
         var calls = new int[1];
         inTurn(helper, List.of(
             clears(helper, "A claim mod that did not register", false, installed),
+            clears(helper, "Two mods and no provider", false, two),
             () -> ClaimModStandIn.install(pos -> false),
             clears(helper, "Unclaimed land", true, installed),
             heals(helper, "Unclaimed land", true, false, installed),
+            clears(helper, "Unclaimed land next to the mod that holds the provider", true, two),
             () -> ClaimModStandIn.install(near::equals),
             clears(helper, "Claimed land", false, installed),
+            clears(helper, "Claimed land next to the mod that holds the provider", false, two),
             heals(helper, "One claimed animal", false, true, installed),
             // It lets go after 20 seconds, so that a mistake fails this test instead of the whole build.
             () -> ClaimModStandIn.install(pos -> {

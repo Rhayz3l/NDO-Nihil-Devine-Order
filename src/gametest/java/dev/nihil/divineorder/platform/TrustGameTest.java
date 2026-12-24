@@ -94,6 +94,7 @@ public class TrustGameTest implements FabricGameTest {
         refused.put("A key written twice", accepted() + PROVIDER);
         refused.put("A mod written twice", PROVIDER + harmless("", "create@1.0", "create@1.0"));
         refused.put("A claim mod that is called harmless", PROVIDER + harmless("", "flan@1.21.1-1.11.0"));
+        refused.put("A checked provider whose mod is called harmless too", PROVIDER + harmless("", "nihil_test@0.2.0"));
         refused.put("A provider without version", "providers=nihil_test\n" + harmless(""));
         refused.put("A trusted mod that the owner calls a protection", accepted() + "protection=fabricloader");
         // One mod without its line is enough, wherever it comes from.

@@ -55,36 +55,50 @@ Divine influence is closed by default. An operator opens the current chunk with 
 
 #### Other mods
 
-NDO acts only when every installed mod is accounted for. **A mod that NDO does not know, or knows only in another version, denies every manifestation**, because saying nothing about protection does not prove that a mod protects nothing. An open chunk is still required in every case.
+NDO acts only when every loaded mod is accounted for. **A mod that NDO does not know, or knows only in another version, denies every manifestation**, because saying nothing about protection does not prove that a mod protects nothing. An open chunk is still required in every case.
+
+**This holds for mods inside other mods too.** Many mods carry libraries in their own file, and Fabric starts each of them as a mod. The mod around a library does not vouch for it: NDO judges every one by its own ID and version, wherever it comes from. Its `fabric.mod.json` proves nothing either, because a library that declares no code can still run, for example as a Java service.
 
 | Group | How a mod gets there | Effect |
 | --- | --- | --- |
 | Protects nothing | The list inside NDO or your `non-protection` names it in the installed version | None |
-| Protection | It is a known claim mod, you wrote it under `protection`, it brings a provider for NDO, or its ID, name or description speaks of claims, griefing or the protection of land | Denies until it answers |
+| Protection | It is a known claim mod or stands in for one, you wrote it under `protection` or `providers`, it brings a provider for NDO, or its ID, name or description speaks of claims, griefing or the protection of land | Denies until it answers |
 | Protection with a provider that was checked | The list inside NDO or your `providers` names the mod in the installed version, and it registered in the Common Protection API or for NDO | Its answer decides |
-| Unknown | Every other mod, every other version, and a version that cannot be read | Denies until you classify it |
+| Unknown | Every other mod, every other version, a version that cannot be read, and two mods that claim the same ID | Denies until you classify it. No provider can answer for it |
 
 **Trust belongs to one version.** The lists hold exact versions, without ranges. After an update a mod is unknown again until its new version is named. The list inside NDO holds only mods whose source was checked for code that decides who may act in the world, and that the build runs next to NDO:
 
 | Mod | Version |
 | --- | --- |
 | Fabric Loader, with MixinExtras | 0.20.1, with 0.5.5 |
-| Fabric API, with its modules | 0.116.19+1.21.1 |
+| Fabric API, with its 49 modules | 0.116.19+1.21.1, only as the distributed file |
 | Common Protection API | 1.0.0 |
 | Sodium | 0.6.13+mc1.21.1 |
 | Lithium | 0.15.4+mc1.21.1 |
 | FerriteCore | 7.0.2-hotfix |
-| Flan, as a protection with a checked provider, with its library Lingua Bibliotheca | 1.21.1-1.11.0, with 1.21.1-1.0.0 |
+| Flan, as a protection with a checked provider | 1.21.1-1.11.0 |
+| Lingua Bibliotheca and rtree-3i-lite, both inside Flan | 1.21.1-1.0.0 and 0.3.0 |
 
-AntiXray 1.4.8 hides ores, so it stops only Tyche's reveal. When you name a new version of Fabric API, its known modules follow it. A library packed inside another mod needs no line of its own when its `fabric.mod.json` starts no code and no mixin. NDO reads that file at every start, so this does not depend on the version.
+AntiXray 1.4.8 hides ores, so it stops only Tyche's reveal.
 
-**To classify your mods**, start the server once and run `/nihil influence status`, or read the lines of NDO in the log. The command also works in the console. It shows the version of each mod and the reason for its group, and it writes the unknown mods the way the file needs them. Check what each of them does, then write `config/nihil-protection.properties` and restart:
+**Fabric API is the only exception for a group of mods, and it is a narrow one.** Its modules need no line when all of this is true: the ID and the version are in the list, the SHA-256 of the loaded file is the one of the module in the distributed Fabric API, and that Fabric API itself is installed. Nothing is trusted for being inside Fabric API or for having the name of a module. In another version of Fabric API every module needs its line, like any other mod.
+
+**To classify your mods**, start the server once and run `/nihil influence status`, or read the lines of NDO in the log. The command also works in the console, which is better for a long list, because the chat keeps only 100 lines. It shows every loaded mod on a line of its own, the trusted ones first:
+
+```text
+fabric-api-base@0.4.42+6573ed8c19 | inside fabric-api@0.116.19+1.21.1 | protects nothing | trusted | verified in this version, file unchanged
+some_mod@1.4.0 | installed by itself, holds 1 | protects nothing | trusted | declared under non-protection for this version
+some_library@2.0.1 | inside some_mod@1.4.0 | unknown | denied | nobody has classified it | once checked: non-protection=some_library@2.0.1
+```
+
+The parts are the mod with its version, where it comes from, its group, whether it is trusted, the reason, and the line that would change this. At the end the command writes all unknown mods in one line, the way the file needs them. Check what each of them does, then write `config/nihil-protection.properties` and restart:
 
 ```properties
 # Mods you have checked in this version: they never decide who may change the world
-non-protection=trinkets@3.10.0,fabric-api@0.116.20+1.21.1
+# A mod and the library inside it are two entries
+non-protection=trinkets@3.10.0,some_mod@1.4.0,some_library@2.0.1
 # Mods that protect the world although nothing about them says so. In any version, so without one
-protection=some_mod
+protection=quiet_guard
 # Mods whose provider you have checked in this version: it answers from memory and never waits
 providers=goml@1.12.0+1.21
 # Mods that describe themselves as a protection, but do not decide who may change the world
@@ -93,8 +107,10 @@ non-protection-despite-description=some_other_mod@2.1.0
 
 - Copy each version from the status. Wildcards, ranges and entries without a version are refused.
 - To trust a mod in two versions, name both: `non-protection=trinkets@3.9.0,trinkets@3.10.0`.
-- A file with a mistake denies every manifestation until you correct it: an unknown or repeated key, an invalid ID or version, or a mod that is both a protection and none.
+- A file with a mistake denies every manifestation until you correct it: an unknown or repeated key, an invalid ID or version, the same entry twice, a mod that is both a protection and none, a mod under both `providers` and one of the two `non-protection` keys, or a known claim mod under one of the two `non-protection` keys.
 - A known claim mod cannot be declared harmless at all. A mod that describes itself as a protection needs the last key. `non-protection` is not enough for it.
+- When several mods hold the same library, Fabric starts one copy, and the status names one of the mods that hold it. Your line is about the library, so it does not matter which.
+- Two loaded mods that claim the same ID both deny, and no line changes that. Remove one of them.
 - A line about a mod that is not installed, or installed in another version, changes nothing and causes a warning in the log.
 - The file is read once, when the game starts. There is no command to read it again. After an update of a mod or a change of the file, restart.
 - The same rules apply to a world on your own computer, where client mods count too.
@@ -108,7 +124,7 @@ Every provider must answer ALLOW, right before the act and not only during the s
 
 **NDO cannot stop a provider that does not return.** Providers run on the server thread, where the world is. On another thread, reading a block would wait for the server, which would be waiting for the answer. So NDO never calls, and never even creates, a provider that nobody has checked. This is why `providers` is a promise that you make: if a provider named there waits forever, the server stops. A provider that is only slow does return. When all providers together took more than 100 ms in one tick, NDO refuses the answer and asks nobody for a minute. This measures the call afterwards and does not shorten it.
 
-Open Parties and Claims, YAWP, Factions and Leukocyte offer no provider, so manifestations stay denied next to them until someone writes one. FTB Chunks registers with the API only through FTB XMod Compat. `providers` always names the mod that contains the provider, so in this case FTB XMod Compat. That mod also needs a line under `non-protection`.
+Open Parties and Claims, YAWP, Factions and Leukocyte offer no provider, so manifestations stay denied next to them until someone writes one. FTB Chunks registers with the API only through FTB XMod Compat. A provider can answer for another protection in this way, but never for an unknown mod. `providers` always names the mod that contains the provider, so in this case FTB XMod Compat, which then counts as a protection that answers for itself and for FTB Chunks. Do not name it under `non-protection` as well.
 
 NDO sees mods, not data packs. Blessings, curses and events act only on players and do not depend on open chunks.
 
