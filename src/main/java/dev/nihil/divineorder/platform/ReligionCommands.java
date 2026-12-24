@@ -31,12 +31,14 @@ public final class ReligionCommands {
                     ReligionText.text(enabled ? "message.nihil.influence.enabled" : "message.nihil.influence.disabled")), false);
                 var setup = InfluenceProtection.setup();
                 ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.systems",
-                    setup.systems().isEmpty() ? "-" : String.join(", ", setup.systems().keySet()), setup.generic().size()), false);
-                var silent = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK);
+                    setup.systems().isEmpty() ? "-" : String.join(", ", setup.systems().keySet()), setup.trusted().isEmpty() ? "-" : String.join(", ", setup.trusted())), false);
+                var silent = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK, ModSurvey.Kind.PROTECTION);
+                var unknown = InfluenceProtection.uncovered(WorldProtection.Operation.BLOCK, ModSurvey.Kind.UNKNOWN);
                 var silentOres = InfluenceProtection.uncovered(WorldProtection.Operation.REVEAL);
                 if (!silent.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.uncovered", String.join(", ", silent)), false);
-                else if (!silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
-                return enabled && silent.isEmpty() ? 1 : 0;
+                if (!unknown.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.unclassified", String.join(",", unknown), InfluenceProtection.CONFIG), false);
+                if (silent.isEmpty() && unknown.isEmpty() && !silentOres.isEmpty()) ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.influence.hidden_ores", String.join(", ", silentOres)), false);
+                return enabled && silent.isEmpty() && unknown.isEmpty() ? 1 : 0;
             }));
             policy.then(Commands.literal("incidents").executes(ctx -> {
                 var incidents = ReligionSessions.influence(ctx.getSource().getServer()).incidents();

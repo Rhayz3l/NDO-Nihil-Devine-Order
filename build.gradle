@@ -70,6 +70,18 @@ def remapGametestJar = tasks.register('remapGametestJar', net.fabricmc.loom.task
     archiveClassifier = 'gametest'
     destinationDirectory = layout.buildDirectory.dir('gametest-libs')
 }
+// A mod that nobody has classified, with a library inside. It contains no code.
+def strangerLibraryJar = tasks.register('strangerLibraryJar', Jar) {
+    from 'src/gametest/stranger/library'
+    archiveFileName = 'library.jar'
+    destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+def strangerJar = tasks.register('strangerJar', Jar) {
+    from 'src/gametest/stranger/mod'
+    into('META-INF/jars') { from strangerLibraryJar }
+    archiveFileName = 'stranger.jar'
+    destinationDirectory = layout.buildDirectory.dir('gametest-libs')
+}
 def productionServer = { String name, String directory, Closure more ->
     tasks.register(name, net.fabricmc.loom.task.prod.ServerProductionRunTask) {
         installerVersion = '1.0.3'
@@ -80,7 +92,20 @@ def productionServer = { String name, String directory, Closure more ->
     }
 }
 productionServer('runProductionGametest', 'production-server') {}
-productionServer('runCompatibilityGametest', 'compatibility-server') { mods.from configurations.compatibilityServer }
+productionServer('runCompatibilityGametest', 'compatibility-server') {
+    mods.from configurations.compatibilityServer
+    mods.from strangerJar
+    // What an administrator writes after checking that mod. Every other mod of this server must work without a line.
+    doFirst {
+        def file = new File(runDir.get().asFile, 'config/nihil-protection.properties')
+        file.parentFile.mkdirs()
+        file.text = 'non-protection=nihil_stranger\n'
+    }
+}
+productionServer('runStrangerGametest', 'stranger-server') {
+    mods.from strangerJar
+    jvmArgs.add '-Dnihil.expect-stranger=true'
+}
 productionServer('runGametestWithoutFishingHook', 'no-fishing-server') { jvmArgs.add '-Dnihil.no-fishing-hook=true' }
 def productionClient = { String name, String directory, Closure more ->
     tasks.register(name, net.fabricmc.loom.task.prod.ClientProductionRunTask) {

@@ -172,6 +172,14 @@ final class ManifestationPlanner {
             default -> null;
         };
     }
+    /** A door ages as a whole, so the right over its upper half is needed too. Every other target is a single block. */
+    static boolean restAllowed(ServerPlayer player, ServerLevel world, BlockPos pos, BlockState s) {
+        return !s.hasProperty(DoorBlock.HALF) || InfluenceProtection.allowed(player, world, pos.above(), BLOCK, true);
+    }
+    /** Showing an ore tells the player what a block is and where it is. */
+    static boolean mayReveal(ServerPlayer player, ServerLevel world, BlockPos pos) {
+        return InfluenceProtection.allowed(player, world, pos, READ, true) && InfluenceProtection.allowed(player, world, pos, REVEAL, true);
+    }
     private static ManifestationType blockType(Divinity d) {
         return switch (d) {
             case ELOAH -> ManifestationType.ELOAH_CROP_GROWTH;
@@ -233,9 +241,9 @@ final class ManifestationPlanner {
             if (budget.remaining <= (type == ManifestationType.AETHON_CRYSTAL_TRANSITION ? 2 : 1)) break;
             var pos = origin.offset(offset);
             if (!loaded(world, pos) || !ore && !neighborsLoaded(world, pos) ||
-                !InfluenceProtection.allowed(player, world, pos, ore ? REVEAL : BLOCK, true)) continue;
+                !(ore ? mayReveal(player, world, pos) : InfluenceProtection.allowed(player, world, pos, BLOCK, true))) continue;
             var state = budget.get(world, pos);
-            if (ore ? ore(state) : successor(type, world, pos, state, budget) != null) {
+            if (ore ? ore(state) : successor(type, world, pos, state, budget) != null && restAllowed(player, world, pos, state)) {
                 if (best == null || distance(origin, pos) < distance(origin, best) ||
                     distance(origin, pos) == distance(origin, best) && lex(pos, best) < 0) {
                     best = pos; expected = state;

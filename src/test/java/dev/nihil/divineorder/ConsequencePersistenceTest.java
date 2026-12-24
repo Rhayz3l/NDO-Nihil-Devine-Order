@@ -98,6 +98,39 @@ class ConsequencePersistenceTest {
         // An empty archive restores at the current time instead of being read as a rewind.
         assertFalse(FaithConsequenceService.restore(loaded.consequences(), 5000).dirty());
     }
+    /** The main file of 0.1.0 is damaged or missing, and only its backup is left. Two saves must not consume it. */
+    @Test void anOlderBackupSurvivesTheRecovery() throws Exception {
+        for (boolean damaged : new boolean[] {true, false}) {
+            var name = "recovered" + damaged + ".dat"; var file = temp.resolve(name);
+            byte[] original = version2(), broken = original.clone(); broken[40]++;
+            if (damaged) Files.write(file, broken);
+            Files.write(temp.resolve(name + ".bak"), original);
+            var store = new ReligionStore(file); var loaded = store.load();
+            assertTrue(store.recoveryPending()); assertEquals(320, loaded.players().get(id).faith());
+            store.save(loaded); store.save(loaded);
+            assertEquals(loaded, new ReligionStore(file).load());
+            assertArrayEquals(original, Files.readAllBytes(temp.resolve(name + ".v2")));
+            try (var files = Files.list(temp)) {
+                var rejected = files.filter(p -> p.getFileName().toString().startsWith(name + ".rejected-")).toList();
+                assertEquals(damaged ? 1 : 0, rejected.size());
+                if (damaged) assertArrayEquals(broken, Files.readAllBytes(rejected.get(0)));
+            }
+        }
+    }
+    /** After a return to 0.1.0 the world migrates again. The copy of the first migration stays as it was. */
+    @Test void aSecondMigrationKeepsBothCopies() throws Exception {
+        var file = temp.resolve("twice.dat"); var store = new ReligionStore(file);
+        byte[] first = version2(); Files.write(file, first);
+        store.save(store.load());
+        byte[] second = Arrays.copyOf(first, first.length - 8); second[31]++;
+        second = signed(second);
+        for (int i = 0; i < 2; i++) { Files.write(file, second); store.save(store.load()); }
+        assertEquals(321, store.load().players().get(id).faith());
+        assertArrayEquals(first, Files.readAllBytes(temp.resolve("twice.dat.v2")));
+        assertArrayEquals(second, Files.readAllBytes(temp.resolve("twice.dat.v2-2")));
+        // The same content is not kept a third time.
+        assertTrue(Files.notExists(temp.resolve("twice.dat.v2-3")));
+    }
     @Test void version3KeepsInfluenceAndStartsWithoutConsequences() throws Exception {
         var file = temp.resolve("v3.dat"); var store = new ReligionStore(file);
         var snapshot = new ReligionService.Snapshot(Map.of(id, Player.fresh()), Map.of(), influenceWithIncident().snapshot(120));

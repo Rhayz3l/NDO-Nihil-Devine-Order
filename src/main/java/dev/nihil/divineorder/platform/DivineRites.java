@@ -68,6 +68,7 @@ final class DivineRites {
     /**
      * Villagers who witness the offering talk about it. This uses the vanilla gossip that sets trade prices: it is
      * additive, capped and decays by itself. Negative gossip stops far from the level that makes golems hostile.
+     * It is saved with the villager, so it needs an open area like every other lasting change.
      */
     private static void spreadWord(ServerPlayer p, ServerLevel world, BlockPos bell, Regard regard) {
         if (regard == Regard.STRANGER) return;
@@ -75,7 +76,7 @@ final class DivineRites {
         world.getEntities(EntityTypeTest.forClass(Villager.class), new AABB(bell).inflate(WITNESS_RADIUS), Villager::isAlive, witnesses, WITNESSES + 1);
         if (witnesses.size() > WITNESSES) return;
         for (var villager : witnesses) {
-            if (!InfluenceProtection.allowed(p, world, villager, WorldProtection.Operation.ENTITY, false)) continue;
+            if (!InfluenceProtection.allowed(p, world, villager, WorldProtection.Operation.ENTITY, true)) continue;
             if (regard == Regard.SHUNNED) {
                 if (villager.getPlayerReputation(p) > -25) villager.getGossips().add(p.getUUID(), GossipType.MINOR_NEGATIVE, 10);
             } else villager.getGossips().add(p.getUUID(), GossipType.MINOR_POSITIVE, regard == Regard.REVERED ? 10 : 5);

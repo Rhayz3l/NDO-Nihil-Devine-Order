@@ -26,7 +26,7 @@ import org.slf4j.LoggerFactory;
 import java.util.*;
 import static dev.nihil.divineorder.platform.InfluenceGameTest.*;
 
-/** Manifestations next to other mods: generic ones, claim mods that answer and claim mods that do not. */
+/** Manifestations next to other mods: harmless ones, claim mods that answer or do not, and mods that nobody has classified. */
 public class ProtectionGameTest implements FabricGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("NDO GameTest");
     private static final BlockPos OTHER = new BlockPos(6, 1, 4);
@@ -40,7 +40,7 @@ public class ProtectionGameTest implements FabricGameTest {
         var real = InfluenceProtection.setup();
         var systems = new TreeMap<>(real.systems()); systems.remove("nihil_test");
         var answered = new HashSet<>(real.answered()); answered.remove("nihil_test");
-        return new Setup(systems, real.providers().stream().filter(p -> !(p instanceof TestProtection)).toList(), answered, real.commonApi(), real.generic());
+        return new Setup(systems, real.providers().stream().filter(p -> !(p instanceof TestProtection)).toList(), answered, real.commonApi(), real.trusted());
     }
     static void within(Setup installed, Runnable test) {
         var real = InfluenceProtection.setup();
@@ -75,13 +75,25 @@ public class ProtectionGameTest implements FabricGameTest {
         });
     }
 
+    private static Runnable repairs(GameTestHelper helper, String reason, Setup installed) {
+        return () -> within(installed, () -> {
+            var scene = Scene.of(helper, Divinity.PTAH);
+            var tool = new ItemStack(Items.IRON_PICKAXE); tool.setDamageValue(10);
+            scene.player().setItemInHand(InteractionHand.OFF_HAND, tool);
+            scene.pray();
+            check(scene.player().getOffhandItem().getDamageValue() == 10, "The tool was repaired although " + reason);
+            scene.leave();
+        });
+    }
+
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "installations")
-    public void onlyAProtectionThatDoesNotAnswerStopsManifestations(GameTestHelper helper) {
+    public void aModStopsManifestationsUntilItIsTrustedOrAnswers(GameTestHelper helper) {
         var claims = Map.of("flan", Kind.PROTECTION); var both = Map.of("flan", Kind.PROTECTION, "guard", Kind.PROTECTION);
         var antiXray = installation(Map.of("antixray", Kind.HIDDEN_ORES), List.of(), Set.of());
         var silent = installation(claims, List.of(), Set.of());
         WorldProtection unlinked = (player, level, pos, operation) -> { throw new NoSuchMethodError("Expected failure of a test"); };
-        WorldProtection unknown = (player, level, pos, operation) -> Decision.UNKNOWN;
+        WorldProtection undecided = (player, level, pos, operation) -> Decision.UNKNOWN;
+        var unknown = installation(Map.of("stranger", Kind.UNKNOWN), List.of(), Set.of());
         // Refuses one of two animals that stand on open ground.
         var owner = new WorldProtection() {
             @Override public Decision check(ServerPlayer player, ServerLevel level, BlockPos pos, Operation operation) { return Decision.ALLOW; }
@@ -90,22 +102,28 @@ public class ProtectionGameTest implements FabricGameTest {
             }
         };
         inTurn(helper, List.of(
-            clears(helper, "Generic mods only", true, installation(Map.of(), List.of(), Set.of())),
+            clears(helper, "Harmless mods only", true, installation(Map.of(), List.of(), Set.of())),
+            clears(helper, "A mod that nobody has classified", false, unknown),
+            heals(helper, "A mod that nobody has classified", false, false, unknown),
+            clears(helper, "An unknown mod next to a claim mod that answers", false, installation(Map.of("flan", Kind.PROTECTION, "stranger", Kind.UNKNOWN), List.of(OPEN), Set.of("flan"))),
+            clears(helper, "An unknown mod with a provider of its own", true, installation(Map.of("stranger", Kind.UNKNOWN), List.of(OPEN), Set.of("stranger"))),
             clears(helper, "A claim mod without provider", false, silent),
             clears(helper, "A provider that speaks for another mod", false, installation(both, List.of(OPEN), Set.of("guard"))),
             clears(helper, "A provider that speaks for both", true, installation(both, List.of(OPEN), Set.of("guard", "flan"))),
-            clears(helper, "A provider that does not know", false, installation(claims, List.of(OPEN, unknown), Set.of("flan"))),
+            clears(helper, "A provider that does not know", false, installation(claims, List.of(OPEN, undecided), Set.of("flan"))),
             clears(helper, "A provider built for another version", false, installation(claims, List.of(OPEN, unlinked), Set.of("flan"))),
             clears(helper, "A mod that hides ores", true, antiXray),
             heals(helper, "A claim mod without provider", false, false, silent),
             heals(helper, "A provider that knows the entity", false, true, installation(claims, List.of(owner), Set.of("flan"))),
-            () -> within(silent, () -> {
-                var scene = Scene.of(helper, Divinity.PTAH);
-                var tool = new ItemStack(Items.IRON_PICKAXE); tool.setDamageValue(10);
-                scene.player().setItemInHand(InteractionHand.OFF_HAND, tool);
+            repairs(helper, "a claim mod does not answer", silent), repairs(helper, "nobody has classified a mod", unknown),
+            () -> within(unknown, () -> {
+                // The catch needs no open area, but it does need every mod to be known.
+                var scene = Scene.of(helper, Divinity.TYCHE); var player = scene.player();
+                player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.FISHING_ROD));
+                var hook = cast(scene);
                 scene.pray();
-                check(scene.player().getOffhandItem().getDamageValue() == 10, "The tool was repaired although a claim mod does not answer");
-                scene.leave();
+                check(!FishingLuck.permitted(player.getUUID()), "A catch was favored although nobody has classified a mod");
+                hook.discard(); scene.leave();
             }),
             () -> {
                 var offset = ManifestationPlanner.oreTable().stream().filter(p -> Math.abs(p.getX()) <= 3 && Math.abs(p.getZ()) <= 3 && p.getY() >= 2).findFirst().orElseThrow();
@@ -145,18 +163,40 @@ public class ProtectionGameTest implements FabricGameTest {
     @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "real_mods")
     public void theInstalledModsDoNotStopManifestations(GameTestHelper helper) {
         var installed = withoutTestProvider();
-        for (var mod : List.of("minecraft", "fabric-api", "nihil", "lithium", "ferritecore", ModSurvey.COMMON_API))
-            check(!installed.systems().containsKey(mod), mod + " was taken for a protection system");
+        for (var mod : List.of("minecraft", "java", "fabric-api", "nihil", "lithium", "ferritecore", ModSurvey.COMMON_API))
+            check(!installed.systems().containsKey(mod), mod + " is not trusted");
         within(installed, () -> {
             for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).isEmpty(), "Nobody answers for " + InfluenceProtection.uncovered(operation));
         });
         var steps = new ArrayList<Runnable>(List.of(clears(helper, "The installed mods", true, installed), heals(helper, "The installed mods", true, false, installed)));
         if (loaded("lithium") && loaded("ferritecore")) steps.add(() -> {
-            check(installed.generic().containsAll(List.of("lithium", "ferritecore")), "Missing generic mods: " + installed.generic());
-            LOGGER.info("Verified generic mods {}", installed.generic());
+            check(installed.trusted().containsAll(List.of("lithium", "ferritecore")), "Missing trusted mods: " + installed.trusted());
+            LOGGER.info("Verified trusted mods {}", installed.trusted());
+        });
+        // Trusted here only because the configuration of this server names it.
+        if (loaded(Stranger.MOD) && !Stranger.EXPECTED) steps.add(() -> {
+            check(installed.trusted().contains(Stranger.MOD), "The declaration of the owner was not read");
+            LOGGER.info("Verified a mod declared by the owner");
         });
         if (loaded("flan")) flan(helper, installed, steps);
         inTurn(helper, steps);
+    }
+    /**
+     * A real mod that nobody has classified, on a server without configuration. The other tests of that server run as
+     * if it were absent, so this one brings back what NDO really found.
+     */
+    @GameTest(template = FabricGameTest.EMPTY_STRUCTURE, batch = "stranger")
+    public void anInstalledStrangerStopsEveryManifestation(GameTestHelper helper) {
+        check(loaded(Stranger.MOD) || !Stranger.EXPECTED, "The unclassified mod is not installed");
+        if (!Stranger.EXPECTED) { helper.succeed(); return; }
+        var found = Stranger.found;
+        check(found.systems().get(Stranger.MOD) == Kind.UNKNOWN && !found.trusted().contains(Stranger.MOD), "The unclassified mod was judged " + found.systems());
+        check(!found.systems().containsKey(Stranger.LIBRARY), "The library inside a mod needs no decision");
+        within(found, () -> {
+            for (var operation : Operation.values()) check(InfluenceProtection.uncovered(operation).equals(List.of(Stranger.MOD)), "Wrong refusal: " + InfluenceProtection.uncovered(operation));
+        });
+        inTurn(helper, List.of(clears(helper, "An unclassified mod", false, found), heals(helper, "An unclassified mod", false, false, found),
+            repairs(helper, "a mod is unclassified", found), () -> LOGGER.info("Verified that an unclassified mod stops every manifestation")));
     }
     /** Claims one column with the real command of Flan. The altar and the other targets stay outside. */
     private static void flan(GameTestHelper helper, Setup installed, List<Runnable> steps) {

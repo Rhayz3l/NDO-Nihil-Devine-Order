@@ -44,7 +44,12 @@ with zipfile.ZipFile(jar) as archive:
     font = read_json("assets/nihil/font/pantheon.json")
     assert font["providers"][0]["file"] == "nihil:font/pantheon.png"
     require("assets/nihil/textures/font/pantheon.png")
-    assert not any(n.startswith("org/junit/") or re.search(r"GameTest|SmokeTest|TestProtection", n) for n in names)
+    # Every class comes from the sources of the mod: no tests, no stand-ins and no code of other mods.
+    for name in names:
+        if name.endswith(".class"):
+            source = root / "src/main/java" / (name[:-6].split("$")[0] + ".java")
+            assert source.is_file(), f"Unexpected {name}"
+        assert "nihil_test" not in name and "stranger" not in name, f"Unexpected {name}"
 print(f"ZIP, metadata, classes, mixins and resources OK; version {version}")
 print(f"{jar.name}: {jar.stat().st_size} bytes")
 print(f"SHA-256 {hashlib.sha256(jar.read_bytes()).hexdigest()}")

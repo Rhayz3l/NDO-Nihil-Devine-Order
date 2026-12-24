@@ -37,6 +37,8 @@ public final class FishingLuck {
         var permit = permits.get(player.getUUID());
         if (permit == null || !permit.hook().equals(hook.getUUID()) || !permit.dimension().equals(dimension(world))) return original;
         permits.remove(player.getUUID());
-        return world.getServer().overworld().getGameTime() < permit.expires() ? original + 1 : original;
+        // The hook can drift, and rights can change, between the prayer and the catch.
+        return world.getServer().overworld().getGameTime() < permit.expires() &&
+            InfluenceProtection.allowed(player, world, hook, WorldProtection.Operation.ENTITY, false) ? original + 1 : original;
     }
 }

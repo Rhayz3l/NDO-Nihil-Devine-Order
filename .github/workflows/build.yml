@@ -44,9 +44,10 @@ jobs:
             timeout 600 ./gradlew "$task" --console=plain 2>&1 | tee "$log"
             for line in "$@"; do grep -q "$line" "$log" || { echo "Missing in $task: $line" | tee -a "$log"; exit 1; }; done
           }
-          # NDO and Fabric API alone, then next to other mods, then on a hook class without the expected call.
+          # NDO and Fabric API alone, then next to other mods, then with a mod that nobody has classified, then on a hook class without the expected call.
           run runProductionGametest production.log 'Verified a start without the Common Protection API' 'Verified an ordinary autosave'
-          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified generic mods' 'Verified a real claim of Flan'
+          run runCompatibilityGametest compatibility.log 'Verified the Common Protection API' 'Verified trusted mods' 'Verified a mod declared by the owner' 'Verified a real claim of Flan'
+          run runStrangerGametest stranger.log 'Verified that an unclassified mod stops every manifestation'
           run runGametestWithoutFishingHook no-fishing.log 'Verified a start without the fishing injection point'
       - name: Production clients with the distributed JAR
         run: |
@@ -72,7 +73,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, subprocess
-          for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'no-fishing', 'client', 'sodium-client'):
+          for name in ('build', 'gametest', 'restart', 'production', 'compatibility', 'stranger', 'no-fishing', 'client', 'sodium-client'):
               if not os.path.exists(name + '.log'): continue
               text = open(name + '.log', errors='replace').read()
               body = {'name': name + ' log', 'head_sha': os.environ['SHA'], 'status': 'completed', 'conclusion': 'neutral',

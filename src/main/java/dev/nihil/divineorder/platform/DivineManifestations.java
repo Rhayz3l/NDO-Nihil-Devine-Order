@@ -153,7 +153,7 @@ public final class DivineManifestations {
         var reads = Reads.reserve(3, tick);
         var current = reads.get(world, pos);
         var next = current == plan.block() ? ManifestationPlanner.successor(type, world, pos, current, reads) : null;
-        if (next == null) return Outcome.REJECTED;
+        if (next == null || !ManifestationPlanner.restAllowed(p, world, pos, current)) return Outcome.REJECTED;
         trace.touched = true;
         boolean changed = type == ManifestationType.ERIS_WEB_CLEARING ? world.removeBlock(pos, false)
             : world.setBlock(pos, next, type == ManifestationType.ELOAH_CROP_GROWTH ? Block.UPDATE_CLIENTS : Block.UPDATE_ALL);
@@ -197,7 +197,7 @@ public final class DivineManifestations {
     }
     private static Outcome reveal(ServerPlayer p, ServerLevel world, Plan plan, Trace trace, long tick) {
         var pos = position(plan);
-        if (!ManifestationPlanner.loaded(world, pos) || !InfluenceProtection.allowed(p, world, pos, REVEAL, true)) return Outcome.REJECTED;
+        if (!ManifestationPlanner.loaded(world, pos) || !ManifestationPlanner.mayReveal(p, world, pos)) return Outcome.REJECTED;
         var ore = Reads.reserve(1, tick).get(world, pos);
         if (ore != plan.block() || !ManifestationPlanner.ore(ore)) return Outcome.REJECTED;
         trace.touched = true;

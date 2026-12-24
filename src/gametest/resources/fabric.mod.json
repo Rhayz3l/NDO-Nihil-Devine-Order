@@ -5,6 +5,7 @@
   "name": "NDO Game Tests",
   "environment": "*",
   "entrypoints": {
+    "main": ["dev.nihil.divineorder.platform.Stranger"],
     "fabric-gametest": ["dev.nihil.divineorder.platform.ReligionGameTest", "dev.nihil.divineorder.platform.InfluenceGameTest",
       "dev.nihil.divineorder.platform.ProtectionGameTest", "dev.nihil.divineorder.platform.AuthorizationGameTest"],
     "client": ["dev.nihil.divineorder.client.ClientSmokeTest"],

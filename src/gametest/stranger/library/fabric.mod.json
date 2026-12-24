@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "nihil_stranger_library",
+  "version": "1.0.0",
+  "name": "Library of the stranger",
+  "custom": { "fabric-loom:generated": true }
+}

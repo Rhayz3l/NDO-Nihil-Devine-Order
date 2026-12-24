@@ -259,12 +259,14 @@ public final class ReligionStore {
             Files.write(temp, data);
             try (var channel = FileChannel.open(temp, WRITE)) { channel.force(true); }
             boolean mainValid = false;
+            // The file whose content this save and the next one replace.
+            Path last = null;
             if (!Files.notExists(file)) {
-                try { read(file); mainValid = true; }
+                try { read(file); mainValid = true; last = file; }
                 catch (UnsupportedVersion e) { throw e; }
                 catch (IOException invalidMain) {
                     // Never rotate an invalid main over the last good backup.
-                    try { read(backup()); }
+                    try { read(backup()); last = backup(); }
                     catch (IOException invalidBackup) {
                         invalidMain.addSuppressed(invalidBackup);
                         throw new IOException("Refusing to overwrite unrecoverable religion data", invalidMain);
@@ -273,19 +275,30 @@ public final class ReligionStore {
                 }
             } else if (!Files.notExists(backup())) {
                 // A missing main with an invalid backup is also unrecoverable.
-                read(backup());
+                read(backup()); last = backup();
             }
-            if (mainValid) { keepOlderVersion(); atomicCopy(file, backup(), "nihil-backup-"); }
+            if (last != null) keepOlderVersion(last);
+            if (mainValid) atomicCopy(file, backup(), "nihil-backup-");
             Files.move(temp, file, ATOMIC_MOVE, REPLACE_EXISTING);
             recoveryPending = false;
         } finally { Files.deleteIfExists(temp); }
     }
 
-    /** Keeps the last file that an older release can open. The backup is replaced by the second save. */
-    private void keepOlderVersion() throws IOException {
+    /**
+     * Keeps the last file that an older release can open, because the second save replaces it also as backup. A copy
+     * from an earlier migration is never replaced: the next one gets a number.
+     */
+    private void keepOlderVersion(Path last) throws IOException {
         int version;
-        try (var in = new DataInputStream(Files.newInputStream(file))) { in.readInt(); version = in.readInt(); }
-        if (version < VERSION) atomicCopy(file, file.resolveSibling(file.getFileName() + ".v" + version), "nihil-version-");
+        try (var in = new DataInputStream(Files.newInputStream(last))) { in.readInt(); version = in.readInt(); }
+        if (version >= VERSION) return;
+        var name = file.getFileName() + ".v" + version;
+        var kept = file.resolveSibling(name);
+        for (int n = 2; !Files.notExists(kept); n++) {
+            if (Files.mismatch(last, kept) < 0) return;
+            kept = file.resolveSibling(name + "-" + n);
+        }
+        atomicCopy(last, kept, "nihil-version-");
     }
 
     private void preserveRejectedMain() throws IOException {

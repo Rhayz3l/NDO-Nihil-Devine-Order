@@ -36,10 +36,16 @@ public class AuthorizationGameTest implements FabricGameTest {
     /** Grants every right exactly once: enough to choose a target, not to act on it. */
     private static final class OnlyOnce implements WorldProtection {
         private final Set<Object> asked = new HashSet<>();
-        private Decision answer(Object target, Operation operation) { return asked.add(List.of(target, operation)) ? Decision.ALLOW : Decision.DENY; }
+        private boolean askedAgain;
+        private Decision answer(Object target, Operation operation) {
+            if (asked.add(List.of(target, operation))) return Decision.ALLOW;
+            askedAgain = true;
+            return Decision.DENY;
+        }
         @Override public Decision check(ServerPlayer player, ServerLevel level, BlockPos pos, Operation operation) { return answer(pos.immutable(), operation); }
         @Override public Decision check(ServerPlayer player, ServerLevel level, Entity entity, Operation operation) { return answer(entity.getUUID(), operation); }
     }
+    private static void once(java.util.function.Consumer<OnlyOnce> test) { var rules = new OnlyOnce(); within(guarded(rules), () -> test.accept(rules)); }
     @SuppressWarnings("unchecked")
     private static <E extends Throwable> void sneak(Throwable failure) throws E { throw (E) failure; }
 
@@ -53,36 +59,40 @@ public class AuthorizationGameTest implements FabricGameTest {
         targets.put(Divinity.TET, Blocks.COPPER_BLOCK.defaultBlockState());
         targets.put(Divinity.ERIS, Blocks.COBWEB.defaultBlockState());
         targets.put(Divinity.AETHON, bud);
-        targets.forEach((patron, state) -> steps.add(() -> within(guarded(new OnlyOnce()), () -> {
+        targets.forEach((patron, state) -> steps.add(() -> once(rules -> {
             helper.setBlock(NEAR.below(), patron == Divinity.ELOAH ? Blocks.FARMLAND : Blocks.STONE);
             helper.setBlock(NEAR.west(), Blocks.BUDDING_AMETHYST);
             helper.setBlock(NEAR, state);
             var scene = Scene.of(helper, patron);
             scene.pray();
+            check(rules.askedAgain, patron + " did not ask again");
             check(scene.block(NEAR) == state, patron + " acted on a block after the right was withdrawn");
             check(!scene.has(MarkType.of(MarkType.Kind.BLESSING, patron)), patron + " blessed a manifestation that did not happen");
             helper.setBlock(NEAR, Blocks.AIR);
             scene.leave();
         })));
-        steps.add(() -> within(guarded(new OnlyOnce()), () -> {
+        steps.add(() -> once(rules -> {
             var cow = helper.spawnWithNoFreeWill(EntityType.COW, NEAR); cow.setHealth(5);
             var scene = Scene.of(helper, Divinity.ELOAH);
             scene.pray();
+            check(rules.askedAgain, "The right over the animal was not asked again");
             check(cow.getHealth() == 5, "An animal was healed after the right was withdrawn");
             cow.discard(); scene.leave();
         }));
-        steps.add(() -> within(guarded(new OnlyOnce()), () -> {
+        steps.add(() -> once(rules -> {
             var tool = new ItemStack(Items.IRON_PICKAXE); tool.setDamageValue(10);
             var scene = Scene.of(helper, Divinity.PTAH);
             scene.player().setItemInHand(InteractionHand.OFF_HAND, tool);
             scene.pray();
+            check(rules.askedAgain, "The right over the tool was not asked again");
             check(scene.player().getOffhandItem().getDamageValue() == 10, "A tool was repaired after the right was withdrawn");
             scene.leave();
         }));
-        steps.add(() -> within(guarded(new OnlyOnce()), () -> {
+        steps.add(() -> once(rules -> {
             helper.setBlock(ALTAR.above(2), Blocks.DEEPSLATE_DIAMOND_ORE); helper.setBlock(ALTAR.above(), Blocks.DEEPSLATE_DIAMOND_ORE);
             var scene = Scene.of(helper, Divinity.TYCHE);
             scene.pray();
+            check(rules.askedAgain, "The right over the ore was not asked again");
             check(OreReveal.of(scene.player().getUUID()) == null, "An ore was revealed after the right was withdrawn");
             helper.setBlock(ALTAR.above(2), Blocks.AIR); helper.setBlock(ALTAR.above(), Blocks.AIR);
             scene.leave();
@@ -185,6 +195,19 @@ public class AuthorizationGameTest implements FabricGameTest {
             check(scene.block(NEAR).is(Blocks.COBWEB), "With " + name + " the block was changed");
             scene.leave();
         })));
+        // A search asks about hundreds of places. A provider that is always slow must not hold the server for each of them.
+        var calls = new int[1];
+        steps.add(() -> within(guarded((player, level, pos, operation) -> {
+            calls[0]++;
+            try { Thread.sleep(30); } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+            return Decision.ALLOW;
+        }), () -> {
+            var scene = Scene.of(helper, Divinity.TYCHE);
+            scene.pray();
+            check(calls[0] > 0 && calls[0] <= 4, "A slow provider was asked " + calls[0] + " times in one tick");
+            check(OreReveal.of(scene.player().getUUID()) == null, "A slow provider revealed an ore");
+            scene.leave();
+        }));
         inTurn(helper, steps);
     }
     /** To show an ore, reading the block and revealing it must both be allowed. */
@@ -247,19 +270,21 @@ public class AuthorizationGameTest implements FabricGameTest {
         level.setBlockAndUpdate(altar, Blocks.LODESTONE.defaultBlockState());
         level.setBlockAndUpdate(beyond, web); level.setBlockAndUpdate(inside, web);
         var eris = follower(helper, Divinity.ERIS);
-        eris.pray(helper.relativePos(altar));
+        eris.pray(relative(helper, altar));
         check(level.getBlockState(beyond).isAir() == takesNext && level.getBlockState(inside).isAir() == takesHere,
             name + ": the cobwebs are " + level.getBlockState(beyond) + " beyond the border and " + level.getBlockState(inside) + " inside");
         eris.leave();
         level.setBlockAndUpdate(beyond, Blocks.AIR.defaultBlockState()); level.setBlockAndUpdate(inside, Blocks.AIR.defaultBlockState());
-        var far = helper.spawnWithNoFreeWill(EntityType.COW, helper.relativePos(beyond)); far.setHealth(5);
-        var near = helper.spawnWithNoFreeWill(EntityType.COW, helper.relativePos(inside)); near.setHealth(5);
+        var far = helper.spawnWithNoFreeWill(EntityType.COW, relative(helper, beyond)); far.setHealth(5);
+        var near = helper.spawnWithNoFreeWill(EntityType.COW, relative(helper, inside)); near.setHealth(5);
         var eloah = follower(helper, Divinity.ELOAH);
-        eloah.pray(helper.relativePos(altar));
+        eloah.pray(relative(helper, altar));
         check(far.getHealth() == (takesNext ? 7 : 5) && near.getHealth() == (takesHere ? 7 : 5),
             name + ": the cows have " + far.getHealth() + " health beyond the border and " + near.getHealth() + " inside");
         far.discard(); near.discard(); eloah.leave();
     }
+    /** The method of Minecraft with a similar name does not undo absolutePos. */
+    private static BlockPos relative(GameTestHelper helper, BlockPos pos) { return pos.subtract(helper.absolutePos(BlockPos.ZERO)); }
     /** Like a scene, but without opening the areas of the structure, which can be the ones under test. */
     private static Scene follower(GameTestHelper helper, Divinity patron) {
         var influence = ReligionSessions.influence(helper.getLevel().getServer()); var before = new HashMap<Area, Boolean>();

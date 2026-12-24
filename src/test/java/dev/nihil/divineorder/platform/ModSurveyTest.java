@@ -11,12 +11,13 @@ import static org.junit.jupiter.api.Assertions.*;
 /** Almost all of these mods exist and describe themselves in this way. */
 class ModSurveyTest {
     @TempDir Path temp;
-    private static final Mod SODIUM = new Mod("sodium", "Sodium", "Sodium is a powerful rendering engine for Minecraft which greatly improves frame rates and micro-stutter, while fixing many graphical issues", true);
-    private static final List<Mod> GENERIC = List.of(SODIUM,
+    private static final Mod SODIUM = new Mod("sodium", "Sodium", "Sodium is a powerful rendering engine for Minecraft which greatly improves frame rates and micro-stutter, while fixing many graphical issues", false);
+    /** None of them speaks of protecting land. Only some were verified. */
+    private static final List<Mod> SILENT = List.of(SODIUM,
         new Mod("lithium", "Lithium", "Lithium is a free and open-source optimization mod for Minecraft which makes a wide range of performance improvements to the game.", false),
         new Mod("ferritecore", "FerriteCore", "Reduces memory usage", false),
-        new Mod("indium", "Indium", "Sodium addon providing support for the Fabric Rendering API, based on Indigo", true),
-        new Mod("modmenu", "Mod Menu", "Adds a mod menu to view the list of mods you have installed.", true),
+        new Mod("indium", "Indium", "Sodium addon providing support for the Fabric Rendering API, based on Indigo", false),
+        new Mod("modmenu", "Mod Menu", "Adds a mod menu to view the list of mods you have installed.", false),
         new Mod("fabric-api", "Fabric API", "Core API module providing key hooks and intercompatibility features.", false),
         new Mod("fabric-events-interaction-v0", "Fabric Events Interaction (v0)", "Events for player interaction with blocks and entities.", false),
         new Mod("carpet", "Carpet Mod", "Carpet made out of fabric", false),
@@ -57,31 +58,73 @@ class ModSurveyTest {
         new Mod("nogrief", null, "", false),
         new Mod("visitor_protection", "Visitor Protection", "Lets anyone join while only configured builders can edit the world.", false));
 
-    @Test void genericModsAreNotTakenForProtection() {
-        for (var mod : GENERIC) assertEquals(Kind.GENERIC, ModSurvey.kind(mod, Decisions.NONE), mod.id());
+    private static Decisions harmless(String... ids) { return new Decisions(Set.of(), Set.of(ids)); }
+
+    /** Saying nothing about protection is no evidence. Only the verified mods are trusted without the owner. */
+    @Test void aModThatSaysNothingStaysUnknown() {
+        var verified = Set.of("sodium", "lithium", "ferritecore", "fabric-api", "fabric-events-interaction-v0", "common-protection-api");
+        for (var mod : SILENT) {
+            assertEquals(verified.contains(mod.id()) ? Kind.NON_PROTECTION : Kind.UNKNOWN, ModSurvey.kind(mod, Decisions.NONE), mod.id());
+            assertEquals(Kind.NON_PROTECTION, ModSurvey.kind(mod, harmless(mod.id())), mod.id());
+            // A declaration concerns one mod, not its neighbours.
+            assertEquals(ModSurvey.kind(mod, Decisions.NONE), ModSurvey.kind(mod, harmless("another_mod")), mod.id());
+        }
     }
     @Test void protectionModsAreFound() {
         for (var mod : PROTECTION) assertEquals(Kind.PROTECTION, ModSurvey.kind(mod, Decisions.NONE), mod.id());
         assertEquals(Kind.HIDDEN_ORES, ModSurvey.kind(new Mod("antixray", "AntiXray", "This mod implements Papers 0367-Anti-Xray.patch!", false), Decisions.NONE));
     }
+    @Test void noProtectionIsVerifiedAsHarmless() {
+        assertTrue(Collections.disjoint(ModSurvey.VERIFIED, ModSurvey.KNOWN));
+        for (var id : ModSurvey.VERIFIED) assertFalse(ModSurvey.describesProtection(new Mod(id, "", "", false)), id);
+        for (var id : ModSurvey.KNOWN) {
+            assertEquals(Kind.PROTECTION, ModSurvey.kind(new Mod(id, null, null, false), harmless(id)), id);
+            assertEquals(Kind.PROTECTION, ModSurvey.kind(new Mod(id, null, null, true), Decisions.NONE), id);
+        }
+    }
+    /** A mod can be packed inside another one. Only a library that starts no code follows the mod around it. */
+    @Test void onlyAPassiveLibraryNeedsNoDecision() throws Exception {
+        assertEquals(Kind.NON_PROTECTION, ModSurvey.kind(new Mod("org_example_trees", "trees", "", true), Decisions.NONE));
+        assertEquals(Kind.PROTECTION, ModSurvey.kind(new Mod("claim-api", "Claim API", "", true), Decisions.NONE));
+        assertEquals(Kind.PROTECTION, ModSurvey.kind(new Mod("org_example_trees", "trees", "", true), new Decisions(Set.of("org_example_trees"), Set.of())));
+        var file = temp.resolve("fabric.mod.json");
+        var passive = "\"schemaVersion\": 1, \"id\": \"trees\", \"version\": \"1\", \"custom\": {\"fabric-loom:generated\": true}";
+        Files.writeString(file, "{" + passive + "}");
+        assertTrue(ModSurvey.passive(file));
+        for (var active : List.of("{" + passive + ", \"entrypoints\": {\"main\": [\"a.B\"]}}", "{" + passive + ", \"mixins\": [\"a.json\"]}",
+            "{" + passive + ", \"languageAdapters\": {\"a\": \"a.B\"}}", "{" + passive + ", \"something-new\": 1}",
+            "{\"id\": \"trees\", \"initializer\": \"a.B\"}", "{\"id\": \"trees\"}", "{\"schemaVersion\": \"x\"}", "{\"schemaVersion\": []}", "[]", "null", "", "{")) {
+            Files.writeString(file, active);
+            assertFalse(ModSurvey.passive(file), active);
+        }
+        assertFalse(ModSurvey.passive(temp.resolve("missing.json")));
+    }
     @Test void theOwnerDecidesExceptForKnownProtection() throws Exception {
         var file = temp.resolve("nihil-protection.properties");
         assertEquals(Decisions.NONE, ModSurvey.read(file));
-        Files.writeString(file, "# notes\nprotection = lithium , \ngeneric=visitor_protection,flan,antixray\n");
+        Files.writeString(file, "# notes\nprotection = lithium , \nnon-protection=visitor_protection,flan,antixray\n");
         var decisions = ModSurvey.read(file);
         assertEquals(new Decisions(Set.of("lithium"), Set.of("visitor_protection", "flan", "antixray")), decisions);
-        assertEquals(Kind.PROTECTION, ModSurvey.kind(GENERIC.get(1), decisions));
-        assertEquals(Kind.GENERIC, ModSurvey.kind(PROTECTION.get(PROTECTION.size() - 1), decisions));
-        assertEquals(Kind.GENERIC, ModSurvey.kind(new Mod("antixray", "AntiXray", "", false), decisions));
+        assertEquals(decisions, ModSurvey.read(file));
+        assertEquals(Kind.PROTECTION, ModSurvey.kind(SILENT.get(1), decisions));
+        assertEquals(Kind.NON_PROTECTION, ModSurvey.kind(PROTECTION.get(PROTECTION.size() - 1), decisions));
+        assertEquals(Kind.NON_PROTECTION, ModSurvey.kind(new Mod("antixray", "AntiXray", "", false), decisions));
         assertEquals(Kind.PROTECTION, ModSurvey.kind(PROTECTION.get(0), decisions));
+        // An empty file decides nothing.
+        Files.writeString(file, "");
+        assertEquals(Decisions.NONE, ModSurvey.read(file));
     }
-    /** A mistake in the file must not silently drop a mod that the owner wanted to protect. */
+    /** A mistake in the file must neither trust a mod nor silently drop one that the owner wanted to protect. */
     @Test void aFileWithAMistakeIsRefused() throws Exception {
         var file = temp.resolve("nihil-protection.properties");
-        for (var content : List.of("protections=flan", "generic=a\nprotection\\u00zz=b")) {
+        for (var content : List.of("protections=flan", "generic=create", "non-protection=a\nprotection\\u00zz=b", "non-protection=*", "non-protection=create*",
+            "non-protection=create trinkets", "non-protection=Create", "non-protection=create;trinkets", "protection=estate\nprotection=orbis",
+            "protection=estate\nnon-protection=create,estate", "\uFEFFnon-protection=create")) {
             Files.writeString(file, content);
-            assertThrows(IOException.class, () -> ModSurvey.read(file));
+            assertThrows(IOException.class, () -> ModSurvey.read(file), content);
         }
+        Files.write(file, new byte[] {'p', 'r', 'o', 't', 'e', 'c', 't', 'i', 'o', 'n', '=', (byte) 0xff});
+        assertThrows(IOException.class, () -> ModSurvey.read(file));
         Files.delete(file); Files.createDirectory(file);
         assertThrows(IOException.class, () -> ModSurvey.read(file));
     }

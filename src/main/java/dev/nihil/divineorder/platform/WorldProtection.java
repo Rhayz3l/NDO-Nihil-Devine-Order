@@ -8,7 +8,9 @@ import java.util.Set;
 
 /**
  * Optional Fabric entrypoint "nihil:protection". Providers must authorize the specific operation: DENY, UNKNOWN and a
- * failure all refuse it. A provider answers for the mod that declares it and for the mods named by {@link #covers}.
+ * failure all refuse it, and so does a late answer. A provider answers for the mod that declares it and for the mods
+ * named by {@link #covers}. It can only refuse: an ALLOW never overrules the refusal of another provider. All calls
+ * come from the server thread, right before the act as well as during the search, so an answer must be quick.
  */
 public interface WorldProtection {
     enum Decision { ALLOW, DENY, UNKNOWN }
