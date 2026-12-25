@@ -1,0 +1,52 @@
+package dev.nihil.divineorder.domain;
+
+import dev.nihil.divineorder.domain.Succession.Reason;
+import java.util.*;
+
+/**
+ * Checkpoint of characters, sin-bearers and the succession history. The compact constructor is the coherence rule
+ * for restored state: a checkpoint that breaks it is refused as a whole, never repaired by dropping records.
+ */
+public record SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history) {
+    public SinbearerArchive {
+        characters = List.copyOf(characters);
+        bearers = List.copyOf(bearers);
+        history = List.copyOf(history);
+        var characterIds = new HashSet<UUID>();
+        for (var character : characters) if (!characterIds.add(character.id()))
+            throw new IllegalArgumentException("Duplicate character");
+        var bearerIds = new HashMap<UUID, Sinbearer>();
+        var bearerByCharacter = new HashSet<UUID>();
+        var aliveSins = new HashSet<Sin>();
+        for (var bearer : bearers) {
+            if (bearerIds.put(bearer.id(), bearer) != null) throw new IllegalArgumentException("Duplicate sin-bearer");
+            if (!characterIds.contains(bearer.character())) throw new IllegalArgumentException("Sin-bearer without character");
+            if (!bearerByCharacter.add(bearer.character())) throw new IllegalArgumentException("Character bears twice");
+            if (bearer.active() && !aliveSins.add(bearer.sin())) throw new IllegalArgumentException("Two living bearers of one sin");
+        }
+        var lastBySin = new EnumMap<Sin, Succession>(Sin.class);
+        long lastTick = -1;
+        for (var step : history) {
+            if (step.tick() < lastTick) throw new IllegalArgumentException("Succession history out of order");
+            lastTick = step.tick();
+            var next = bearerIds.get(step.next());
+            if (next == null || next.sin() != step.sin()) throw new IllegalArgumentException("Succession without its bearer");
+            var last = lastBySin.get(step.sin());
+            if (last == null) {
+                if (step.reason() != Reason.FIRST || step.previous() != null)
+                    throw new IllegalArgumentException("First succession of a sin");
+            } else if (step.reason() != Reason.SUCCESSION || !last.next().equals(step.previous())) {
+                throw new IllegalArgumentException("Broken succession chain");
+            }
+            if (step.previous() != null) {
+                var previous = bearerIds.get(step.previous());
+                if (previous == null || previous.sin() != step.sin()) throw new IllegalArgumentException("Succession without its predecessor");
+            }
+            lastBySin.put(step.sin(), step);
+        }
+    }
+    public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers) {
+        this(characters, bearers, List.of());
+    }
+    public static SinbearerArchive empty() { return new SinbearerArchive(List.of(), List.of(), List.of()); }
+}

@@ -3,6 +3,7 @@ package dev.nihil.divineorder.platform;
 import dev.nihil.divineorder.application.ReligionService;
 import dev.nihil.divineorder.application.DivineInfluenceService;
 import dev.nihil.divineorder.application.FaithConsequenceService;
+import dev.nihil.divineorder.application.SinbearerRegistry;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -19,6 +20,7 @@ public final class ReligionSessions {
     private static ReligionStore store;
     private static DivineInfluenceService influence;
     private static FaithConsequenceService consequences;
+    private static SinbearerRegistry sinbearers;
     /** Loaded data that still waits for the world clock. Nothing is saved until it is restored. */
     private static ReligionService.Snapshot pending;
     private ReligionSessions() {}
@@ -39,12 +41,13 @@ public final class ReligionSessions {
             long now = server.overworld().getGameTime();
             influence = DivineInfluenceService.restore(pending.influence(), now);
             consequences = FaithConsequenceService.restore(pending.consequences(), now);
+            sinbearers = SinbearerRegistry.restore(pending.sinbearers());
             pending = null;
         });
         ServerLifecycleEvents.SERVER_STOPPING.register(ReligionSessions::save);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             if (influence != null) influence.clear();
-            owner = null; religion = null; store = null; influence = null; consequences = null; pending = null;
+            owner = null; religion = null; store = null; influence = null; consequences = null; sinbearers = null; pending = null;
             DivineManifestations.clear(); DivineEvents.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(ReligionSessions::tick);
@@ -83,6 +86,11 @@ public final class ReligionSessions {
             throw new IllegalStateException("Invalid influence access");
         return influence;
     }
+    public static SinbearerRegistry sinbearers(MinecraftServer server) {
+        if (server != owner || sinbearers == null || !server.isSameThread())
+            throw new IllegalStateException("Invalid sin-bearer access");
+        return sinbearers;
+    }
     public static FaithConsequenceService consequences(MinecraftServer server) {
         if (server != owner || consequences == null || !server.isSameThread())
             throw new IllegalStateException("Invalid consequence access");
@@ -90,12 +98,12 @@ public final class ReligionSessions {
     }
     public static void save(MinecraftServer server) {
         if (owner != server || religion == null || pending != null ||
-            (!religion.dirty() && !influence.dirty() && !consequences.dirty() && !store.recoveryPending())) return;
+            (!religion.dirty() && !influence.dirty() && !consequences.dirty() && !sinbearers.dirty() && !store.recoveryPending())) return;
         var current = state(server);
         var base = current.snapshot();
         long now = server.overworld().getGameTime();
-        var snapshot = new ReligionService.Snapshot(base.players(), base.villages(), influence.snapshot(now), consequences.snapshot(now));
-        try { store.save(snapshot); current.saved(); influence.saved(); consequences.saved(); }
+        var snapshot = new ReligionService.Snapshot(base.players(), base.villages(), influence.snapshot(now), consequences.snapshot(now), sinbearers.snapshot());
+        try { store.save(snapshot); current.saved(); influence.saved(); consequences.saved(); sinbearers.saved(); }
         catch (IOException e) { throw new UncheckedIOException("Cannot save NDO world data", e); }
     }
 }
