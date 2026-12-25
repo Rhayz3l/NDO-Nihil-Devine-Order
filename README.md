@@ -1,4 +1,4 @@
-# Nihil: Divine Order 0.2.0
+# Nihil: Divine Order 0.3.0
 
 A server-authoritative Fabric religion mod for Minecraft Java 1.21.1. Use Java 21, Fabric Loader 0.20.1 and Fabric API 0.116.19+1.21.1. Install the release JAR and Fabric API on the server and each client.
 
@@ -140,9 +140,9 @@ Run `./gradlew build` and `./gradlew runGametest` with Java 21. The wrapper pins
 
 See `VERIFICATION.md` and `verification/` for results and limitations. The client can be exercised with `./gradlew runClient`.
 
-## 0.3.0 in development: The Seven
+## The Seven
 
-The sin-bearer system is in development for 0.3.0. Each of the seven sins has at most one living bearer at a time, acting through one named character owned by one player. When a bearer stops being active, the sin stays vacant until a successor is appointed; every appointment is kept in an append-only succession history. Each character also carries an affinity value for every sin, within the same -100..100 bounds as divinity affinities and starting neutral. Every character progresses through each sin's tree in tier order: an ability unlocks only when the character's affinity meets its requirement and the previous tier is unlocked, and every unlock stamps that tree's current revision. A character converts to one sin's path only, irreversibly, when its affinity toward that sin is at least 75 and that sin's most recent bearer is dead; the conversion then locks progression to that sin's tree and loses every unlock in the other trees. Characters, bearers, history, affinities, progressions and conversions are server-side state, persisted in format version 8 and restored with the world. Server operators can inspect these registers in game with `/nihil sin status` (permission level 2). Worlds saved by 0.2.0 (format 4) load with these registers empty, and the last format-4 file is kept next to the migrated one.
+The sin-bearer system was added in 0.3.0. Each of the seven sins has at most one living bearer at a time, acting through one named character owned by one player. When a bearer stops being active, the sin stays vacant until a successor is appointed; every appointment is kept in an append-only succession history. Each character also carries an affinity value for every sin, within the same -100..100 bounds as divinity affinities and starting neutral. Every character progresses through each sin's tree in tier order: an ability unlocks only when the character's affinity meets its requirement and the previous tier is unlocked, and every unlock stamps that tree's current revision. A character converts to one sin's path only, irreversibly, when its affinity toward that sin is at least 75 and that sin's most recent bearer is dead; the conversion then locks progression to that sin's tree and loses every unlock in the other trees. Characters, bearers, history, affinities, progressions and conversions are server-side state, persisted in format version 8 and restored with the world. Server operators can inspect these registers in game with `/nihil sin status` (permission level 2). Worlds saved by 0.2.0 (format 4) load with these registers empty, and the last format-4 file is kept next to the migrated one.
 
 ## Architecture and storage
 
