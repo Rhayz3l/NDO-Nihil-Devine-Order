@@ -5,6 +5,7 @@ import dev.nihil.divineorder.domain.Sin;
 import dev.nihil.divineorder.domain.Sinbearer;
 import dev.nihil.divineorder.domain.ProgressionAbility;
 import dev.nihil.divineorder.domain.SinAffinities;
+import dev.nihil.divineorder.domain.SinConversion;
 import dev.nihil.divineorder.domain.SinProgression;
 import dev.nihil.divineorder.domain.SinTrees;
 import dev.nihil.divineorder.domain.SinbearerArchive;
@@ -19,16 +20,20 @@ import java.util.*;
  * reachable from a client: the platform only exposes this registry behind its server-thread access check.
  */
 public final class SinbearerRegistry {
+    /** Minimum affinity toward the chosen sin for a conversion: 75% of the -100..100 affinity scale. */
+    public static final int MIN_CONVERSION_AFFINITY = 75;
     private final CharacterManager characters;
     private final SinAffinityManager affinities;
     private final SinProgressionManager progressions;
+    private final SinConversionManager conversions;
     private final Map<UUID, Sinbearer> bearers = new LinkedHashMap<>();
     private final List<Succession> history = new ArrayList<>();
     private boolean dirty;
 
-    public SinbearerRegistry() { this(new CharacterManager(), new SinAffinityManager(), new SinProgressionManager()); }
-    private SinbearerRegistry(CharacterManager characters, SinAffinityManager affinities, SinProgressionManager progressions) {
-        this.characters = characters; this.affinities = affinities; this.progressions = progressions;
+    public SinbearerRegistry() { this(new CharacterManager(), new SinAffinityManager(), new SinProgressionManager(), new SinConversionManager()); }
+    private SinbearerRegistry(CharacterManager characters, SinAffinityManager affinities, SinProgressionManager progressions,
+                               SinConversionManager conversions) {
+        this.characters = characters; this.affinities = affinities; this.progressions = progressions; this.conversions = conversions;
     }
 
     public boolean createCharacter(UUID id, UUID player, String name) {
@@ -65,6 +70,41 @@ public final class SinbearerRegistry {
         var sinbearer = found.get();
         return affinitiesOf(sinbearer.character()).map(a -> a.get(sinbearer.sin()));
     }
+    /** The conversion of a known character, when it has one. A conversion is never undone or changed. */
+    public Optional<SinConversion> conversionOf(UUID characterId) {
+        if (characters.find(characterId).isEmpty()) return Optional.empty();
+        return conversions.find(characterId);
+    }
+    /**
+     * Server-side conversion check: the character is known and not converted yet, its affinity toward the sin reaches
+     * {@link #MIN_CONVERSION_AFFINITY}, the sin's most recent bearer is dead, and the tick does not go back before
+     * the last appointment in the history.
+     */
+    public boolean canConvert(UUID characterId, Sin sin, long tick) {
+        Objects.requireNonNull(sin);
+        if (tick < 0 || characters.find(characterId).isEmpty()) return false;
+        if (conversions.find(characterId).isPresent()) return false;
+        if (!history.isEmpty() && tick < history.getLast().tick()) return false;
+        if (affinities.find(characterId).get(sin) < MIN_CONVERSION_AFFINITY) return false;
+        return deceasedBearerFor(sin).isPresent();
+    }
+    /**
+     * Converts a character to one sin's path, irreversibly. The conversion unlocks only that sin's tree from now on:
+     * every unlock in the other trees is lost, and no other tree can be unlocked by this character again.
+     */
+    public boolean convert(UUID characterId, Sin sin, long tick) {
+        if (!canConvert(characterId, sin, tick)) return false;
+        conversions.record(characterId, new SinConversion(sin, deceasedBearerFor(sin).orElseThrow(), tick));
+        progressions.clearOtherTrees(characterId, sin);
+        return true;
+    }
+    private Optional<UUID> deceasedBearerFor(Sin sin) {
+        var forSin = historyFor(sin);
+        if (forSin.isEmpty()) return Optional.empty();
+        var last = bearer(forSin.getLast().next());
+        if (last.isEmpty() || last.get().active()) return Optional.empty();
+        return Optional.of(last.get().id());
+    }
     /** The exact revision of the current canonical tree of a sin. */
     public int currentTreeRevision(Sin sin) { return SinTrees.treeFor(sin).revision(); }
     /** The progression of a known character; a character that unlocked nothing reads as empty at revision 0. */
@@ -84,6 +124,8 @@ public final class SinbearerRegistry {
         Objects.requireNonNull(sin);
         Objects.requireNonNull(abilityId);
         if (characters.find(characterId).isEmpty()) return false;
+        var conversion = conversions.find(characterId);
+        if (conversion.isPresent() && conversion.get().sin() != sin) return false;
         var ability = SinTrees.treeFor(sin).ability(abilityId);
         if (ability.isEmpty()) return false;
         var progression = progressions.find(characterId);
@@ -111,7 +153,7 @@ public final class SinbearerRegistry {
         Objects.requireNonNull(id);
         if (bearers.values().stream().anyMatch(b -> b.character().equals(id))) return false;
         boolean removed = characters.remove(id);
-        if (removed) { affinities.remove(id); progressions.remove(id); dirty = true; }
+        if (removed) { affinities.remove(id); progressions.remove(id); conversions.remove(id); dirty = true; }
         return removed;
     }
     /**
@@ -159,14 +201,14 @@ public final class SinbearerRegistry {
         Objects.requireNonNull(sin);
         return history.stream().filter(s -> s.sin() == sin).toList();
     }
-    public boolean dirty() { return dirty || characters.dirty() || affinities.dirty() || progressions.dirty(); }
-    public void saved() { dirty = false; characters.saved(); affinities.saved(); progressions.saved(); }
+    public boolean dirty() { return dirty || characters.dirty() || affinities.dirty() || progressions.dirty() || conversions.dirty(); }
+    public void saved() { dirty = false; characters.saved(); affinities.saved(); progressions.saved(); conversions.saved(); }
     public SinbearerArchive snapshot() {
-        return new SinbearerArchive(characters.characters(), bearers(), history(), affinities.snapshot(), progressions.snapshot());
+        return new SinbearerArchive(characters.characters(), bearers(), history(), affinities.snapshot(), progressions.snapshot(), conversions.snapshot());
     }
     public static SinbearerRegistry restore(SinbearerArchive archive) {
         Objects.requireNonNull(archive);
-        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()), SinAffinityManager.restore(archive.affinities()), SinProgressionManager.restore(archive.progressions()));
+        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()), SinAffinityManager.restore(archive.affinities()), SinProgressionManager.restore(archive.progressions()), SinConversionManager.restore(archive.conversions()));
         for (var bearer : archive.bearers()) registry.bearers.put(bearer.id(), bearer);
         registry.history.addAll(archive.history());
         return registry;

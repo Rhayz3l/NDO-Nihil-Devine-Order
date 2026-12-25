@@ -32,6 +32,15 @@ public record SinProgression(Map<Sin, Set<String>> unlockedAbilities, Map<Sin, I
     public boolean isUnlocked(Sin sin, String abilityId) {
         return unlocked(sin).contains(Objects.requireNonNull(abilityId));
     }
+    /** Returns this progression with one sin emptied and its revision back to 0; every other sin is untouched. */
+    public SinProgression cleared(Sin sin) {
+        Objects.requireNonNull(sin);
+        var unlockedCopy = new EnumMap<Sin, Set<String>>(unlockedAbilities);
+        unlockedCopy.put(sin, Set.of());
+        var revisionCopy = new EnumMap<Sin, Integer>(treeRevisions);
+        revisionCopy.put(sin, 0);
+        return new SinProgression(unlockedCopy, revisionCopy);
+    }
     /** Returns this progression with one ability unlocked and the sin's tree revision stamped on it. */
     public SinProgression withUnlocked(Sin sin, String abilityId, int revision) {
         Objects.requireNonNull(sin);

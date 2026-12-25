@@ -13,6 +13,7 @@ import dev.nihil.divineorder.domain.Reputation;
 import dev.nihil.divineorder.domain.Sin;
 import dev.nihil.divineorder.domain.Sinbearer;
 import dev.nihil.divineorder.domain.SinAffinities;
+import dev.nihil.divineorder.domain.SinConversion;
 import dev.nihil.divineorder.domain.SinProgression;
 import dev.nihil.divineorder.domain.SinbearerArchive;
 import dev.nihil.divineorder.domain.Standing;
@@ -32,7 +33,7 @@ import static java.nio.file.StandardOpenOption.*;
 
 /** Versioned, checksummed world file. Invalid existing data is never replaced with an empty state. */
 public final class ReligionStore {
-    private static final int MAGIC = 0x4E444F31, VERSION = 7, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
+    private static final int MAGIC = 0x4E444F31, VERSION = 8, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
     private static final class UnsupportedVersion extends IOException {
         UnsupportedVersion(int version) { super("Unsupported religion data version: " + version); }
     }
@@ -108,7 +109,8 @@ public final class ReligionStore {
             SinbearerArchive sinbearers = version >= 5 ? readSinbearers(in) : SinbearerArchive.empty();
             Map<UUID, SinAffinities> sinAffinities = version >= 6 ? readSinAffinities(in) : Map.of();
             Map<UUID, SinProgression> sinProgressions = version >= 7 ? readProgressions(in) : Map.of();
-            if (version >= 6) sinbearers = new SinbearerArchive(sinbearers.characters(), sinbearers.bearers(), sinbearers.history(), sinAffinities, sinProgressions);
+            Map<UUID, SinConversion> sinConversions = version >= 8 ? readConversions(in) : Map.of();
+            if (version >= 6) sinbearers = new SinbearerArchive(sinbearers.characters(), sinbearers.bearers(), sinbearers.history(), sinAffinities, sinProgressions, sinConversions);
             if (in.available() != 8) throw new IOException("Religion data length mismatch");
             return new Snapshot(players, villages, influence, consequences, sinbearers);
         } catch (IllegalArgumentException ex) { throw new IOException("Invalid religion data", ex); }
@@ -322,6 +324,26 @@ public final class ReligionStore {
             }
         }
     }
+    /** Version 8. One entry per converted character: character, sin, deceased bearer, conversion tick. */
+    private static Map<UUID, SinConversion> readConversions(DataInputStream in) throws IOException {
+        var conversions = new LinkedHashMap<UUID, SinConversion>();
+        for (int n = count(in); n > 0; n--) {
+            UUID character = uuid(in);
+            var conversion = new SinConversion(Sin.byId(in.readUTF()), uuid(in), in.readLong());
+            if (conversions.put(character, conversion) != null) throw new IOException("Duplicate sin conversion");
+        }
+        return conversions;
+    }
+    private static void writeConversions(DataOutputStream out, Map<UUID, SinConversion> conversions) throws IOException {
+        if (conversions.size() > LIMIT) throw new IOException("Too many sin conversions");
+        out.writeInt(conversions.size());
+        for (var entry : conversions.entrySet()) {
+            uuid(out, entry.getKey());
+            out.writeUTF(entry.getValue().sin().id);
+            uuid(out, entry.getValue().deceasedBearer());
+            out.writeLong(entry.getValue().tick());
+        }
+    }
     private static void standing(DataOutputStream out, Standing s) throws IOException { out.writeInt(s.value()); out.writeLong(s.updated()); }
     private static int count(DataInputStream in) throws IOException {
         int n = in.readInt();
@@ -353,6 +375,7 @@ public final class ReligionStore {
             writeSinbearers(out, snapshot.sinbearers());
             writeSinAffinities(out, snapshot.sinbearers().affinities());
             writeProgressions(out, snapshot.sinbearers().progressions());
+            writeConversions(out, snapshot.sinbearers().conversions());
             var crc = new CRC32C(); crc.update(buffer.toByteArray());
             out.writeLong(crc.getValue());
         }
