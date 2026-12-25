@@ -255,12 +255,12 @@ public final class ReligionStore {
         }
         out.writeInt(a.bearers().size());
         for (var bearer : a.bearers()) {
-            uuid(out, bearer.id()); out.writeUTF(bearer.sin().id());
+            uuid(out, bearer.id()); out.writeUTF(bearer.sin().id);
             uuid(out, bearer.character()); out.writeUTF(bearer.vital().name());
         }
         out.writeInt(a.history().size());
         for (var step : a.history()) {
-            out.writeUTF(step.sin().id());
+            out.writeUTF(step.sin().id);
             out.writeInt(step.previous() == null ? 0 : 1);
             if (step.previous() != null) uuid(out, step.previous());
             uuid(out, step.next()); out.writeUTF(step.reason().name()); out.writeLong(step.tick());
