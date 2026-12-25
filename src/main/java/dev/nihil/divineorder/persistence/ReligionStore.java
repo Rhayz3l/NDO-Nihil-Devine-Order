@@ -1,6 +1,7 @@
 package dev.nihil.divineorder.persistence;
 
 import dev.nihil.divineorder.application.ReligionService.Snapshot;
+import dev.nihil.divineorder.domain.Character;
 import dev.nihil.divineorder.domain.ConsequenceArchive;
 import dev.nihil.divineorder.domain.DivineEvent;
 import dev.nihil.divineorder.domain.DivineMark;
@@ -9,7 +10,11 @@ import dev.nihil.divineorder.domain.Divinity;
 import dev.nihil.divineorder.domain.InfluenceArchive;
 import dev.nihil.divineorder.domain.MarkType;
 import dev.nihil.divineorder.domain.Reputation;
+import dev.nihil.divineorder.domain.Sin;
+import dev.nihil.divineorder.domain.Sinbearer;
+import dev.nihil.divineorder.domain.SinbearerArchive;
 import dev.nihil.divineorder.domain.Standing;
+import dev.nihil.divineorder.domain.Succession;
 import dev.nihil.divineorder.domain.DivineOpportunity.Area;
 import dev.nihil.divineorder.domain.DivineOpportunity.Outcome;
 import dev.nihil.divineorder.domain.ManifestationType.Category;
@@ -25,7 +30,7 @@ import static java.nio.file.StandardOpenOption.*;
 
 /** Versioned, checksummed world file. Invalid existing data is never replaced with an empty state. */
 public final class ReligionStore {
-    private static final int MAGIC = 0x4E444F31, VERSION = 4, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
+    private static final int MAGIC = 0x4E444F31, VERSION = 5, LIMIT = 1_000_000, MAX_BYTES = 64 * 1024 * 1024;
     private static final class UnsupportedVersion extends IOException {
         UnsupportedVersion(int version) { super("Unsupported religion data version: " + version); }
     }
@@ -98,8 +103,9 @@ public final class ReligionStore {
             }
             InfluenceArchive influence = version >= 3 ? readInfluence(in) : InfluenceArchive.empty();
             ConsequenceArchive consequences = version >= 4 ? readConsequences(in) : ConsequenceArchive.empty();
+            SinbearerArchive sinbearers = version >= 5 ? readSinbearers(in) : SinbearerArchive.empty();
             if (in.available() != 8) throw new IOException("Religion data length mismatch");
-            return new Snapshot(players, villages, influence, consequences);
+            return new Snapshot(players, villages, influence, consequences, sinbearers);
         } catch (IllegalArgumentException ex) { throw new IOException("Invalid religion data", ex); }
     }
     private static Area area(DataInputStream in) throws IOException {
@@ -220,6 +226,46 @@ public final class ReligionStore {
         out.writeInt(a.cooldowns().size());
         for (var entry : a.cooldowns().entrySet()) { eventKey(out, entry.getKey()); out.writeLong(entry.getValue()); }
     }
+    /** Version 5. Characters, bearers and their appointments, in appointment order. */
+    private static SinbearerArchive readSinbearers(DataInputStream in) throws IOException {
+        var characters = new ArrayList<Character>();
+        for (int n = count(in); n > 0; n--)
+            characters.add(new Character(uuid(in), uuid(in), in.readUTF()));
+        var bearers = new ArrayList<Sinbearer>();
+        for (int n = count(in); n > 0; n--) {
+            UUID id = uuid(in); var sin = Sin.byId(in.readUTF()); UUID character = uuid(in);
+            bearers.add(new Sinbearer(id, sin, character, Sinbearer.Vital.valueOf(in.readUTF())));
+        }
+        var history = new ArrayList<Succession>();
+        for (int n = count(in); n > 0; n--) {
+            var sin = Sin.byId(in.readUTF());
+            int hasPrevious = in.readInt();
+            if (hasPrevious != 0 && hasPrevious != 1) throw new IOException("Invalid succession predecessor flag");
+            UUID previous = hasPrevious == 1 ? uuid(in) : null;
+            history.add(new Succession(sin, previous, uuid(in), Succession.Reason.valueOf(in.readUTF()), in.readLong()));
+        }
+        return new SinbearerArchive(characters, bearers, history);
+    }
+    private static void writeSinbearers(DataOutputStream out, SinbearerArchive a) throws IOException {
+        if (a.characters().size() > LIMIT || a.bearers().size() > LIMIT || a.history().size() > LIMIT)
+            throw new IOException("Too many sin-bearer records");
+        out.writeInt(a.characters().size());
+        for (var character : a.characters()) {
+            uuid(out, character.id()); uuid(out, character.player()); out.writeUTF(character.name());
+        }
+        out.writeInt(a.bearers().size());
+        for (var bearer : a.bearers()) {
+            uuid(out, bearer.id()); out.writeUTF(bearer.sin().id);
+            uuid(out, bearer.character()); out.writeUTF(bearer.vital().name());
+        }
+        out.writeInt(a.history().size());
+        for (var step : a.history()) {
+            out.writeUTF(step.sin().id);
+            out.writeInt(step.previous() == null ? 0 : 1);
+            if (step.previous() != null) uuid(out, step.previous());
+            uuid(out, step.next()); out.writeUTF(step.reason().name()); out.writeLong(step.tick());
+        }
+    }
     private static void standing(DataOutputStream out, Standing s) throws IOException { out.writeInt(s.value()); out.writeLong(s.updated()); }
     private static int count(DataInputStream in) throws IOException {
         int n = in.readInt();
@@ -248,6 +294,7 @@ public final class ReligionStore {
             }
             writeInfluence(out, snapshot.influence());
             writeConsequences(out, snapshot.consequences());
+            writeSinbearers(out, snapshot.sinbearers());
             var crc = new CRC32C(); crc.update(buffer.toByteArray());
             out.writeLong(crc.getValue());
         }

@@ -3,6 +3,7 @@ package dev.nihil.divineorder.application;
 import dev.nihil.divineorder.domain.ConsequenceArchive;
 import dev.nihil.divineorder.domain.Divinity;
 import dev.nihil.divineorder.domain.InfluenceArchive;
+import dev.nihil.divineorder.domain.SinbearerArchive;
 import dev.nihil.divineorder.domain.Religion.*;
 import java.util.*;
 import java.util.function.Consumer;
@@ -53,16 +54,20 @@ public final class ReligionService {
         update(id, p.contribute(tick)); villages.put(key, next); return true;
     }
     public record Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence,
-                           ConsequenceArchive consequences) {
+                           ConsequenceArchive consequences, SinbearerArchive sinbearers) {
         public Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages) {
             this(players, villages, InfluenceArchive.empty());
         }
         public Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence) {
             this(players, villages, influence, ConsequenceArchive.empty());
         }
+        public Snapshot(Map<UUID, Player> players, Map<Village, VillageFaith> villages, InfluenceArchive influence,
+                        ConsequenceArchive consequences) {
+            this(players, villages, influence, consequences, SinbearerArchive.empty());
+        }
         public Snapshot {
             players = Map.copyOf(players); villages = Map.copyOf(villages);
-            Objects.requireNonNull(influence); Objects.requireNonNull(consequences);
+            Objects.requireNonNull(influence); Objects.requireNonNull(consequences); Objects.requireNonNull(sinbearers);
         }
     }
     public Snapshot snapshot() { return new Snapshot(players, villages); }
