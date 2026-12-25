@@ -22,7 +22,7 @@ class SinbearerSystemTest {
 
     @Test void firstAppointmentBecomesActiveAndLinksTheCharacterPlayer() {
         var registry = new SinbearerRegistry();
-        var characterId = UUID.randomUUID(), bearerId = UUID.randomUUID();
+        UUID characterId = UUID.randomUUID(), bearerId = UUID.randomUUID();
         assertTrue(registry.createCharacter(characterId, player, "Mara"));
         assertFalse(registry.createCharacter(characterId, player, "Again"));
         assertFalse(registry.createCharacter(UUID.randomUUID(), player, "   "));
@@ -41,7 +41,7 @@ class SinbearerSystemTest {
 
     @Test void appointmentNeedsAnExistingCharacterAndAVacantSin() {
         var registry = new SinbearerRegistry();
-        var first = UUID.randomUUID(), second = UUID.randomUUID(), spare = UUID.randomUUID();
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID(), spare = UUID.randomUUID();
         assertFalse(registry.appoint(first, Sin.WRATH, UUID.randomUUID(), 10));
         assertTrue(registry.activeFor(Sin.WRATH).isEmpty());
         assertTrue(registry.createCharacter(first, player, "One"));
@@ -58,8 +58,8 @@ class SinbearerSystemTest {
 
     @Test void deathVacatesTheSinAndTheSuccessorIsAppendedToTheHistory() {
         var registry = new SinbearerRegistry();
-        var first = UUID.randomUUID(), second = UUID.randomUUID();
-        var bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        UUID bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
         registry.createCharacter(first, player, "First");
         registry.createCharacter(second, otherPlayer, "Second");
         assertTrue(registry.appoint(bearerA, Sin.GREED, first, 10));
@@ -84,7 +84,7 @@ class SinbearerSystemTest {
 
     @Test void aCharacterWithABearerCannotLeaveTheRegister() {
         var registry = new SinbearerRegistry();
-        var characterId = UUID.randomUUID(), freeId = UUID.randomUUID();
+        UUID characterId = UUID.randomUUID(), freeId = UUID.randomUUID();
         registry.createCharacter(characterId, player, "Bound");
         registry.createCharacter(freeId, player, "Free");
         registry.appoint(UUID.randomUUID(), Sin.LUST, characterId, 5);
@@ -96,8 +96,8 @@ class SinbearerSystemTest {
 
     @Test void snapshotRestoresCharactersBearersAndHistory() {
         var registry = new SinbearerRegistry();
-        var a = UUID.randomUUID(), b = UUID.randomUUID();
-        var bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        UUID bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
         registry.createCharacter(a, player, "A");
         registry.createCharacter(b, otherPlayer, "B");
         registry.appoint(bearerA, Sin.SLOTH, a, 10);
@@ -112,7 +112,7 @@ class SinbearerSystemTest {
     }
 
     @Test void archiveRejectsIncoherentRegisters() {
-        var characterId = UUID.randomUUID();
+        UUID characterId = UUID.randomUUID();
         var character = new Character(characterId, player, "Keeper");
         var first = new Sinbearer(UUID.randomUUID(), Sin.GLUTTONY, characterId, Sinbearer.Vital.ALIVE);
         var second = new Sinbearer(UUID.randomUUID(), Sin.GLUTTONY, UUID.randomUUID(), Sinbearer.Vital.ALIVE);

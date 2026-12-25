@@ -28,8 +28,8 @@ class SinbearerPersistenceTest {
     }
     private SinbearerRegistry registryWithHistory() {
         var registry = new SinbearerRegistry();
-        var a = UUID.randomUUID(), b = UUID.randomUUID();
-        var bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        UUID bearerA = UUID.randomUUID(), bearerB = UUID.randomUUID();
         registry.createCharacter(a, player, "First");
         registry.createCharacter(b, other, "Second");
         registry.appoint(bearerA, Sin.WRATH, a, 10);
