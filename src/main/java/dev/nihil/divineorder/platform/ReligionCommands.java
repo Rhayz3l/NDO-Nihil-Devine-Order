@@ -59,14 +59,14 @@ public final class ReligionCommands {
             var sin = Commands.literal("sin").requires(source -> source.hasPermission(2));
             sin.then(Commands.literal("status").executes(ctx -> {
                 var p = ctx.getSource().getPlayerOrException();
-                var registry = ReligionSessions.sinbearers(p.server);
-                var characters = registry.charactersOf(p.getUUID());
+                var sins = ReligionSessions.sinbearers(p.server);
+                var characters = sins.charactersOf(p.getUUID());
                 ctx.getSource().sendSuccess(() -> Component.literal("NDO sins: " + characters.size() + " character(s)"), false);
                 for (var character : characters) {
-                    int unlocked = registry.progressionOf(character.id())
+                    int unlocked = sins.progressionOf(character.id())
                         .map(pr -> pr.unlockedAbilities().values().stream().mapToInt(Set::size).sum()).orElse(0);
-                    String path = registry.conversionOf(character.id()).map(c -> c.sin().id).orElse("none");
-                    String strongest = registry.strongestSin(character.id()).map(v -> v.id).orElse("-");
+                    String path = sins.conversionOf(character.id()).map(c -> c.sin().id).orElse("none");
+                    String strongest = sins.strongestSin(character.id()).map(v -> v.id).orElse("-");
                     String line = character.name() + ": path=" + path + ", strongest=" + strongest + ", unlocked=" + unlocked;
                     ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                 }
