@@ -3,7 +3,10 @@ package dev.nihil.divineorder.application;
 import dev.nihil.divineorder.domain.Character;
 import dev.nihil.divineorder.domain.Sin;
 import dev.nihil.divineorder.domain.Sinbearer;
+import dev.nihil.divineorder.domain.ProgressionAbility;
 import dev.nihil.divineorder.domain.SinAffinities;
+import dev.nihil.divineorder.domain.SinProgression;
+import dev.nihil.divineorder.domain.SinTrees;
 import dev.nihil.divineorder.domain.SinbearerArchive;
 import dev.nihil.divineorder.domain.Succession;
 import dev.nihil.divineorder.domain.Succession.Reason;
@@ -18,13 +21,14 @@ import java.util.*;
 public final class SinbearerRegistry {
     private final CharacterManager characters;
     private final SinAffinityManager affinities;
+    private final SinProgressionManager progressions;
     private final Map<UUID, Sinbearer> bearers = new LinkedHashMap<>();
     private final List<Succession> history = new ArrayList<>();
     private boolean dirty;
 
-    public SinbearerRegistry() { this(new CharacterManager(), new SinAffinityManager()); }
-    private SinbearerRegistry(CharacterManager characters, SinAffinityManager affinities) {
-        this.characters = characters; this.affinities = affinities;
+    public SinbearerRegistry() { this(new CharacterManager(), new SinAffinityManager(), new SinProgressionManager()); }
+    private SinbearerRegistry(CharacterManager characters, SinAffinityManager affinities, SinProgressionManager progressions) {
+        this.characters = characters; this.affinities = affinities; this.progressions = progressions;
     }
 
     public boolean createCharacter(UUID id, UUID player, String name) {
@@ -61,12 +65,53 @@ public final class SinbearerRegistry {
         var sinbearer = found.get();
         return affinitiesOf(sinbearer.character()).map(a -> a.get(sinbearer.sin()));
     }
+    /** The exact revision of the current canonical tree of a sin. */
+    public int currentTreeRevision(Sin sin) { return SinTrees.treeFor(sin).revision(); }
+    /** The progression of a known character; a character that unlocked nothing reads as empty at revision 0. */
+    public Optional<SinProgression> progressionOf(UUID characterId) {
+        if (characters.find(characterId).isEmpty()) return Optional.empty();
+        return Optional.of(progressions.find(characterId));
+    }
+    public Optional<Integer> progressionRevision(UUID characterId, Sin sin) {
+        Objects.requireNonNull(sin);
+        return progressionOf(characterId).map(p -> p.revision(sin));
+    }
+    /**
+     * Server-side unlock check: the ability must exist in the current tree of the sin, not be unlocked already, the
+     * character's affinity toward that sin must meet the ability's requirement, and its prerequisite must be unlocked.
+     */
+    public boolean canUnlock(UUID characterId, Sin sin, String abilityId) {
+        Objects.requireNonNull(sin);
+        Objects.requireNonNull(abilityId);
+        if (characters.find(characterId).isEmpty()) return false;
+        var ability = SinTrees.treeFor(sin).ability(abilityId);
+        if (ability.isEmpty()) return false;
+        var progression = progressions.find(characterId);
+        if (progression.isUnlocked(sin, abilityId)) return false;
+        if (affinities.find(characterId).get(sin) < ability.get().requiredAffinity()) return false;
+        String prerequisite = ability.get().prerequisite();
+        return prerequisite == null || progression.isUnlocked(sin, prerequisite);
+    }
+    /** Unlocks an ability that {@link #canUnlock} allows, stamping the current tree revision on the sin. */
+    public boolean unlock(UUID characterId, Sin sin, String abilityId) {
+        if (!canUnlock(characterId, sin, abilityId)) return false;
+        progressions.recordUnlock(characterId, sin, abilityId, SinTrees.treeFor(sin).revision());
+        return true;
+    }
+    /** The abilities of one sin's current tree that this character could unlock right now. */
+    public List<ProgressionAbility> availableAbilities(UUID characterId, Sin sin) {
+        Objects.requireNonNull(sin);
+        if (characters.find(characterId).isEmpty()) return List.of();
+        var available = new ArrayList<ProgressionAbility>();
+        for (var ability : SinTrees.treeFor(sin).abilities()) if (canUnlock(characterId, sin, ability.id())) available.add(ability);
+        return List.copyOf(available);
+    }
     /** A character that any bearer ever acted through stays in the register, so the history never dangles. */
     public boolean removeCharacter(UUID id) {
         Objects.requireNonNull(id);
         if (bearers.values().stream().anyMatch(b -> b.character().equals(id))) return false;
         boolean removed = characters.remove(id);
-        if (removed) { affinities.remove(id); dirty = true; }
+        if (removed) { affinities.remove(id); progressions.remove(id); dirty = true; }
         return removed;
     }
     /**
@@ -114,14 +159,14 @@ public final class SinbearerRegistry {
         Objects.requireNonNull(sin);
         return history.stream().filter(s -> s.sin() == sin).toList();
     }
-    public boolean dirty() { return dirty || characters.dirty() || affinities.dirty(); }
-    public void saved() { dirty = false; characters.saved(); affinities.saved(); }
+    public boolean dirty() { return dirty || characters.dirty() || affinities.dirty() || progressions.dirty(); }
+    public void saved() { dirty = false; characters.saved(); affinities.saved(); progressions.saved(); }
     public SinbearerArchive snapshot() {
-        return new SinbearerArchive(characters.characters(), bearers(), history(), affinities.snapshot());
+        return new SinbearerArchive(characters.characters(), bearers(), history(), affinities.snapshot(), progressions.snapshot());
     }
     public static SinbearerRegistry restore(SinbearerArchive archive) {
         Objects.requireNonNull(archive);
-        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()), SinAffinityManager.restore(archive.affinities()));
+        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()), SinAffinityManager.restore(archive.affinities()), SinProgressionManager.restore(archive.progressions()));
         for (var bearer : archive.bearers()) registry.bearers.put(bearer.id(), bearer);
         registry.history.addAll(archive.history());
         return registry;

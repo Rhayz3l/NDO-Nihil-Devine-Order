@@ -4,21 +4,32 @@ import dev.nihil.divineorder.domain.Succession.Reason;
 import java.util.*;
 
 /**
- * Checkpoint of characters, sin-bearers, their succession history and per-character sin affinities. The compact constructor is the coherence rule
+ * Checkpoint of characters, sin-bearers, their succession history, per-character sin affinities and progressions. The compact constructor is the coherence rule
  * for restored state: a checkpoint that breaks it is refused as a whole, never repaired by dropping records.
  */
 public record SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history,
-                               Map<UUID, SinAffinities> affinities) {
+                               Map<UUID, SinAffinities> affinities, Map<UUID, SinProgression> progressions) {
     public SinbearerArchive {
         characters = List.copyOf(characters);
         bearers = List.copyOf(bearers);
         history = List.copyOf(history);
         affinities = Map.copyOf(affinities);
+        progressions = Map.copyOf(progressions);
         var characterIds = new HashSet<UUID>();
         for (var character : characters) if (!characterIds.add(character.id()))
             throw new IllegalArgumentException("Duplicate character");
         for (var characterId : affinities.keySet()) if (!characterIds.contains(characterId))
             throw new IllegalArgumentException("Sin affinity without character");
+        for (var entry : progressions.entrySet()) {
+            if (!characterIds.contains(entry.getKey())) throw new IllegalArgumentException("Sin progression without character");
+            for (var sin : Sin.values()) {
+                var tree = SinTrees.treeFor(sin);
+                if (entry.getValue().revision(sin) > tree.revision())
+                    throw new IllegalArgumentException("Progression from an unknown tree revision");
+                for (var abilityId : entry.getValue().unlocked(sin)) if (tree.ability(abilityId).isEmpty())
+                    throw new IllegalArgumentException("Progression with unknown ability");
+            }
+        }
         var bearerIds = new HashMap<UUID, Sinbearer>();
         var bearerByCharacter = new HashSet<UUID>();
         var aliveSins = new HashSet<Sin>();
@@ -54,6 +65,10 @@ public record SinbearerArchive(List<Character> characters, List<Sinbearer> beare
     }
     public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history) {
         this(characters, bearers, history, Map.of());
+    }
+    public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history,
+                            Map<UUID, SinAffinities> affinities) {
+        this(characters, bearers, history, affinities, Map.of());
     }
     public static SinbearerArchive empty() { return new SinbearerArchive(List.of(), List.of(), List.of()); }
 }
