@@ -6,6 +6,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.*;
 import java.util.Locale;
+import java.util.Set;
 
 public final class ReligionCommands {
     private ReligionCommands() {}
@@ -55,7 +56,24 @@ public final class ReligionCommands {
                 ctx.getSource().sendSuccess(() -> ReligionText.text("message.nihil.incidents.acknowledged", count), true);
                 return count;
             })));
+            var sin = Commands.literal("sin").requires(source -> source.hasPermission(2));
+            sin.then(Commands.literal("status").executes(ctx -> {
+                var p = ctx.getSource().getPlayerOrException();
+                var sins = ReligionSessions.sinbearers(p.server);
+                var characters = sins.charactersOf(p.getUUID());
+                ctx.getSource().sendSuccess(() -> Component.literal("NDO sins: " + characters.size() + " character(s)"), false);
+                for (var character : characters) {
+                    int unlocked = sins.progressionOf(character.id())
+                        .map(pr -> pr.unlockedAbilities().values().stream().mapToInt(Set::size).sum()).orElse(0);
+                    String path = sins.conversionOf(character.id()).map(c -> c.sin().id).orElse("none");
+                    String strongest = sins.strongestSin(character.id()).map(v -> v.id).orElse("-");
+                    String line = character.name() + ": path=" + path + ", strongest=" + strongest + ", unlocked=" + unlocked;
+                    ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                }
+                return characters.size();
+            }));
             root.then(policy);
+            root.then(sin);
             var follow = Commands.literal("follow");
             for (var d : Divinity.values()) {
                 follow.then(Commands.literal(d.name().toLowerCase(Locale.ROOT)).executes(ctx -> {
