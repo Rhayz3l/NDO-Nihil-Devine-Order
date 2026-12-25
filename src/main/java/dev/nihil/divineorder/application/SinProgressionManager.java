@@ -20,6 +20,14 @@ public final class SinProgressionManager {
         progressions.put(characterId, find(characterId).withUnlocked(sin, abilityId, revision));
         dirty = true;
     }
+    /** Drops every unlock outside the chosen sin, as a conversion does; no entry is created when nothing changes. */
+    void clearOtherTrees(UUID characterId, Sin chosen) {
+        var next = find(characterId);
+        for (var sin : Sin.values()) if (sin != chosen) next = next.cleared(sin);
+        if (next.equals(find(characterId))) return;
+        progressions.put(characterId, next);
+        dirty = true;
+    }
     void remove(UUID characterId) {
         if (progressions.remove(Objects.requireNonNull(characterId)) != null) dirty = true;
     }

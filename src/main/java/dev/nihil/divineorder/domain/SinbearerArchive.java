@@ -4,22 +4,26 @@ import dev.nihil.divineorder.domain.Succession.Reason;
 import java.util.*;
 
 /**
- * Checkpoint of characters, sin-bearers, their succession history, per-character sin affinities and progressions. The compact constructor is the coherence rule
+ * Checkpoint of characters, sin-bearers, their succession history, per-character sin affinities, progressions and conversions. The compact constructor is the coherence rule
  * for restored state: a checkpoint that breaks it is refused as a whole, never repaired by dropping records.
  */
 public record SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history,
-                               Map<UUID, SinAffinities> affinities, Map<UUID, SinProgression> progressions) {
+                               Map<UUID, SinAffinities> affinities, Map<UUID, SinProgression> progressions,
+                               Map<UUID, SinConversion> conversions) {
     public SinbearerArchive {
         characters = List.copyOf(characters);
         bearers = List.copyOf(bearers);
         history = List.copyOf(history);
         affinities = Map.copyOf(affinities);
         progressions = Map.copyOf(progressions);
+        conversions = Map.copyOf(conversions);
         var characterIds = new HashSet<UUID>();
         for (var character : characters) if (!characterIds.add(character.id()))
             throw new IllegalArgumentException("Duplicate character");
         for (var characterId : affinities.keySet()) if (!characterIds.contains(characterId))
             throw new IllegalArgumentException("Sin affinity without character");
+        for (var characterId : conversions.keySet()) if (!characterIds.contains(characterId))
+            throw new IllegalArgumentException("Sin conversion without character");
         for (var entry : progressions.entrySet()) {
             if (!characterIds.contains(entry.getKey())) throw new IllegalArgumentException("Sin progression without character");
             for (var sin : Sin.values()) {
@@ -59,6 +63,11 @@ public record SinbearerArchive(List<Character> characters, List<Sinbearer> beare
             }
             lastBySin.put(step.sin(), step);
         }
+        for (var entry : conversions.entrySet()) {
+            var last = lastBySin.get(entry.getValue().sin());
+            if (last == null || !last.next().equals(entry.getValue().deceasedBearer()))
+                throw new IllegalArgumentException("Conversion without its deceased bearer");
+        }
     }
     public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers) {
         this(characters, bearers, List.of());
@@ -69,6 +78,10 @@ public record SinbearerArchive(List<Character> characters, List<Sinbearer> beare
     public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history,
                             Map<UUID, SinAffinities> affinities) {
         this(characters, bearers, history, affinities, Map.of());
+    }
+    public SinbearerArchive(List<Character> characters, List<Sinbearer> bearers, List<Succession> history,
+                            Map<UUID, SinAffinities> affinities, Map<UUID, SinProgression> progressions) {
+        this(characters, bearers, history, affinities, progressions, Map.of());
     }
     public static SinbearerArchive empty() { return new SinbearerArchive(List.of(), List.of(), List.of()); }
 }

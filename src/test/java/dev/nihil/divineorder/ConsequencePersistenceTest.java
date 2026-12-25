@@ -136,8 +136,8 @@ class ConsequencePersistenceTest {
         var snapshot = new ReligionService.Snapshot(Map.of(id, Player.fresh()), Map.of(), influenceWithIncident().snapshot(120));
         store.save(snapshot);
         byte[] bytes = Files.readAllBytes(file);
-        // The empty version 4, 5, 6 and 7 sections are one long with five counts, then three counts, then one count, then one count, before the checksum.
-        byte[] v3 = Arrays.copyOf(bytes, bytes.length - 8 - 48); v3[7] = 3;
+        // The empty version 4, 5, 6, 7 and 8 sections are one long with five counts, then three counts, then one count, then one count, then one count, before the checksum.
+        byte[] v3 = Arrays.copyOf(bytes, bytes.length - 8 - 52); v3[7] = 3;
         Files.write(file, signed(v3));
         assertEquals(snapshot, store.load());
     }

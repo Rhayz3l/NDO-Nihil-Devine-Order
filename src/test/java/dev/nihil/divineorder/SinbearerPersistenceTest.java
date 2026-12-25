@@ -59,8 +59,8 @@ class SinbearerPersistenceTest {
         var store = new ReligionStore(file);
         var snapshot = new ReligionService.Snapshot(Map.of(), Map.of());
         store.save(snapshot);
-        // The empty version 5, 6 and 7 sections are three counts, then one count, then one count, before the checksum.
-        byte[] v4 = Arrays.copyOf(contentOf(file), contentOf(file).length - 20);
+        // The empty version 5, 6, 7 and 8 sections are three counts, then one count, then one count, then one count, before the checksum.
+        byte[] v4 = Arrays.copyOf(contentOf(file), contentOf(file).length - 24);
         v4[7] = 4;
         Files.write(file, signed(v4));
         assertEquals(snapshot, store.load());
@@ -71,8 +71,8 @@ class SinbearerPersistenceTest {
         var store = new ReligionStore(file);
         var snapshot = new ReligionService.Snapshot(Map.of(), Map.of());
         store.save(snapshot);
-        // The empty version 4, 5, 6 and 7 sections together are 28 + 12 + 4 + 4 bytes, before the checksum.
-        byte[] v3 = Arrays.copyOf(contentOf(file), contentOf(file).length - 48);
+        // The empty version 4, 5, 6, 7 and 8 sections together are 28 + 12 + 4 + 4 + 4 bytes, before the checksum.
+        byte[] v3 = Arrays.copyOf(contentOf(file), contentOf(file).length - 52);
         v3[7] = 3;
         Files.write(file, signed(v3));
         assertEquals(snapshot, store.load());
@@ -82,7 +82,7 @@ class SinbearerPersistenceTest {
         var file = temp.resolve("migrate.dat");
         var store = new ReligionStore(file);
         store.save(new ReligionService.Snapshot(Map.of(), Map.of()));
-        byte[] v4 = Arrays.copyOf(contentOf(file), contentOf(file).length - 20);
+        byte[] v4 = Arrays.copyOf(contentOf(file), contentOf(file).length - 24);
         v4[7] = 4;
         byte[] crafted = signed(v4);
         Files.write(file, crafted);

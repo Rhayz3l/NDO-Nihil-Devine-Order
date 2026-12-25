@@ -62,8 +62,8 @@ class SinAffinityPersistenceTest {
         var store = new ReligionStore(file);
         var empty = new ReligionService.Snapshot(Map.of(), Map.of());
         store.save(empty);
-        // The empty version 6 and 7 sections are one count, then one count, before the checksum.
-        byte[] v5 = Arrays.copyOf(contentOf(file), contentOf(file).length - 8);
+        // The empty version 6, 7 and 8 sections are one count, then one count, then one count, before the checksum.
+        byte[] v5 = Arrays.copyOf(contentOf(file), contentOf(file).length - 12);
         v5[7] = 5;
         Files.write(file, signed(v5));
         assertEquals(empty, store.load());
@@ -74,7 +74,7 @@ class SinAffinityPersistenceTest {
         var file = temp.resolve("migrate.dat");
         var store = new ReligionStore(file);
         store.save(new ReligionService.Snapshot(Map.of(), Map.of()));
-        byte[] v5 = Arrays.copyOf(contentOf(file), contentOf(file).length - 8);
+        byte[] v5 = Arrays.copyOf(contentOf(file), contentOf(file).length - 12);
         v5[7] = 5;
         byte[] crafted = signed(v5);
         Files.write(file, crafted);
