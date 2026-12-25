@@ -3,6 +3,7 @@ package dev.nihil.divineorder.application;
 import dev.nihil.divineorder.domain.Character;
 import dev.nihil.divineorder.domain.Sin;
 import dev.nihil.divineorder.domain.Sinbearer;
+import dev.nihil.divineorder.domain.SinAffinities;
 import dev.nihil.divineorder.domain.SinbearerArchive;
 import dev.nihil.divineorder.domain.Succession;
 import dev.nihil.divineorder.domain.Succession.Reason;
@@ -16,12 +17,15 @@ import java.util.*;
  */
 public final class SinbearerRegistry {
     private final CharacterManager characters;
+    private final SinAffinityManager affinities;
     private final Map<UUID, Sinbearer> bearers = new LinkedHashMap<>();
     private final List<Succession> history = new ArrayList<>();
     private boolean dirty;
 
-    public SinbearerRegistry() { this(new CharacterManager()); }
-    private SinbearerRegistry(CharacterManager characters) { this.characters = characters; }
+    public SinbearerRegistry() { this(new CharacterManager(), new SinAffinityManager()); }
+    private SinbearerRegistry(CharacterManager characters, SinAffinityManager affinities) {
+        this.characters = characters; this.affinities = affinities;
+    }
 
     public boolean createCharacter(UUID id, UUID player, String name) {
         boolean created = characters.create(id, player, name);
@@ -30,12 +34,39 @@ public final class SinbearerRegistry {
     }
     public Optional<Character> character(UUID id) { return characters.find(id); }
     public List<Character> charactersOf(UUID player) { return characters.ofPlayer(player); }
+    /** The affinities of a known character; a character that never moved them reads as neutral. */
+    public Optional<SinAffinities> affinitiesOf(UUID characterId) {
+        if (characters.find(characterId).isEmpty()) return Optional.empty();
+        return Optional.of(affinities.find(characterId));
+    }
+    /** Sets one affinity of a known character. Out-of-range values change nothing. */
+    public boolean setAffinity(UUID characterId, Sin sin, int value) {
+        Objects.requireNonNull(sin);
+        if (characters.find(characterId).isEmpty()) return false;
+        return affinities.set(characterId, sin, value);
+    }
+    /** Moves one affinity of a known character by {@code delta}, clamped to the affinity bounds. */
+    public boolean adjustAffinity(UUID characterId, Sin sin, int delta) {
+        Objects.requireNonNull(sin);
+        if (characters.find(characterId).isEmpty()) return false;
+        return affinities.adjust(characterId, sin, delta);
+    }
+    public Optional<Sin> strongestSin(UUID characterId) {
+        return affinitiesOf(characterId).map(SinAffinities::strongest);
+    }
+    /** The affinity of a bearer's character toward the sin that bearer carries, when the bearer is known. */
+    public Optional<Integer> bearerAffinity(UUID bearerId) {
+        var found = bearer(bearerId);
+        if (found.isEmpty()) return Optional.empty();
+        var sinbearer = found.get();
+        return affinitiesOf(sinbearer.character()).map(a -> a.get(sinbearer.sin()));
+    }
     /** A character that any bearer ever acted through stays in the register, so the history never dangles. */
     public boolean removeCharacter(UUID id) {
         Objects.requireNonNull(id);
         if (bearers.values().stream().anyMatch(b -> b.character().equals(id))) return false;
         boolean removed = characters.remove(id);
-        if (removed) dirty = true;
+        if (removed) { affinities.remove(id); dirty = true; }
         return removed;
     }
     /**
@@ -83,14 +114,14 @@ public final class SinbearerRegistry {
         Objects.requireNonNull(sin);
         return history.stream().filter(s -> s.sin() == sin).toList();
     }
-    public boolean dirty() { return dirty || characters.dirty(); }
-    public void saved() { dirty = false; characters.saved(); }
+    public boolean dirty() { return dirty || characters.dirty() || affinities.dirty(); }
+    public void saved() { dirty = false; characters.saved(); affinities.saved(); }
     public SinbearerArchive snapshot() {
-        return new SinbearerArchive(characters.characters(), bearers(), history());
+        return new SinbearerArchive(characters.characters(), bearers(), history(), affinities.snapshot());
     }
     public static SinbearerRegistry restore(SinbearerArchive archive) {
         Objects.requireNonNull(archive);
-        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()));
+        var registry = new SinbearerRegistry(CharacterManager.restore(archive.characters()), SinAffinityManager.restore(archive.affinities()));
         for (var bearer : archive.bearers()) registry.bearers.put(bearer.id(), bearer);
         registry.history.addAll(archive.history());
         return registry;
